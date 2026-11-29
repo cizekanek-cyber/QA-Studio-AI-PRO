@@ -276,6 +276,22 @@ const qaImportButton=document.createElement('button');qaImportButton.type='butto
 qaImportButton.onclick=()=>qaImportInput.click();
 qaImportInput.onchange=async()=>{const files=Array.from(qaImportInput.files||[]);qaImportInput.value='';if(!files.length)return;if(await window.qaCheckEditorAccess?.()!==true)return;for(const file of files){const track=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':file.type.startsWith('audio/')?'sound':null;if(!track||!tracks.includes(track)){status('Nepodporovaný typ souboru.','Unsupported media type.');continue}addFile(track,file,file.name);}window.qaOpenEditorMode?.('video');fold.open=true;};
 qaImportRow.append(qaImportButton,qaImportInput);qaActualSideRow.after(qaImportRow);qaImportRow.after(panel);
+const transport=q('qpPlay').parentElement;transport.classList.add('qaCompactTransport');
+for(const [id,symbol] of [['qpPlay','▶'],['qpPause','■']]){const button=q(id);button.setAttribute('aria-label',button.textContent);button.title=button.textContent;button.classList.add('qaTransportIcon');button.dataset.symbol=symbol;}
+const toolFold=document.createElement('details');toolFold.className='qaSelectedToolFold';const toolSummary=document.createElement('summary');toolSummary.textContent='Nástroje / Tools';toolFold.append(toolSummary);panel.before(toolFold);toolFold.append(panel);
+for(const d of [fold,saveFold,prompt,help]){d.open=false;d.addEventListener('toggle',()=>{if(d.open)for(const other of [fold,saveFold,prompt,help])if(other!==d)other.open=false;});}
+window.addEventListener('qa:motion-mode',e=>{toolFold.open=e.detail!=='locked';});
+const compactFinal=document.createElement('style');compactFinal.textContent=`
+#qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(38px,9vw,54px) minmax(0,1fr) clamp(38px,9vw,54px)!important;gap:3px!important}
+#qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:36px!important;height:auto!important;aspect-ratio:1/1;font-size:9px!important;padding:2px!important;border-radius:6px!important}
+#qaPrepStudio .qaActualSideRow .qpStage{padding:2px!important}
+#qaPrepStudio .qaCompactTransport{display:flex!important;justify-content:center;gap:6px!important;margin:3px 0!important}
+#qaPrepStudio .qaCompactTransport .qaTransportIcon{font-size:0!important;min-height:36px!important;width:42px!important;padding:0!important}
+#qaPrepStudio .qaTransportIcon::after{content:attr(data-symbol);font-size:18px}
+#qaPrepStudio .qaSelectedToolFold{width:100%;min-width:0;border:1px solid #92734c;border-radius:8px;padding:4px;box-sizing:border-box}
+#qaPrepStudio .qaSelectedToolFold>summary{cursor:pointer;padding:8px;color:#f3d59c}
+#qaPrepStudio .qaSelectedToolFold:not([open])>#qaUnderVideoTools{display:none!important}
+`;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
