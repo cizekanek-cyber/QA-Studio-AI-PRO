@@ -117,6 +117,17 @@ if(originalEditor){
  }
 }
 coll.classList.add('qaCompactLibraryBelowBanner');
+ // The full library and following homepage content are separate compact accordions.
+ const libraryFold=document.createElement('details');libraryFold.className='qaHomeCompactFold qaHomeLibraryFold';
+ const librarySummary=document.createElement('summary');librarySummary.textContent=language==='cs'?'Knihovna – všechny kategorie':language==='en'?'Library – all categories':'Library / Knihovna';
+ coll.before(libraryFold);libraryFold.append(librarySummary,coll);
+ const belowFold=document.createElement('details');belowFold.className='qaHomeCompactFold qaHomeBelowFold';
+ const belowSummary=document.createElement('summary');belowSummary.textContent=language==='cs'?'Další nabídky a informace':'More tools and information';
+ belowFold.append(belowSummary);
+ if(extras)belowFold.append(extras);
+ libraryFold.after(belowFold);
+ for(const tab of [libraryFold,belowFold])tab.addEventListener('toggle',()=>{if(tab.open){for(const other of [libraryFold,belowFold])if(other!==tab)other.open=false;}});
+
   shell.append(center);frame.append(shell);const mobile=document.createElement('nav');mobile.className='qaMobileDock';mobile.setAttribute('aria-label',t.tools);for(const k of ['home','library','editor','ai','account']){const b=document.createElement('button');b.type='button';b.dataset.go=k;const i=document.createElement('span');i.className='qaHomeIcon';i.innerHTML=iconArt(k);const label=document.createElement('small');label.textContent=title(k);b.append(i,label);mobile.append(b)}frame.append(mobile);
   const brand=document.querySelector('.nav');if(brand&&!brand.querySelector('#qaTopBrand')){const logo=document.createElement('button');logo.id='qaTopBrand';logo.type='button';logo.innerHTML=logoMark+'<span>QA Studio <em>AI PRO</em><small>AI CREATIVE STUDIO</small></span>';logo.onclick=()=>go('home');brand.prepend(logo);const menu=document.createElement('button');menu.type='button';menu.id='qaMobileMenu';menu.textContent='☰';menu.setAttribute('aria-label','Menu');menu.setAttribute('aria-expanded','false');menu.onclick=()=>{const expanded=brand.classList.toggle('qaMenuExpanded');menu.setAttribute('aria-expanded',String(expanded))};brand.prepend(menu);brand.addEventListener('click',e=>{if(e.target.closest('button')&&e.target.closest('button')!==menu){brand.classList.remove('qaMenuExpanded');menu.setAttribute('aria-expanded','false')}})}
  }
@@ -135,6 +146,12 @@ coll.classList.add('qaCompactLibraryBelowBanner');
  #qaWelcome .qaSinglePageCenter{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding:0!important}
  #qaWelcome .qaHomeHeroGroup{margin:0 0 10px!important;padding:0!important}
  #qaWelcome .qaHomeHeroGroup .qaApprovedBanner{max-width:100%!important}
+ #qaWelcome .qaHomeCompactFold{margin:7px 0!important;border:1px solid #69523c!important;border-radius:10px!important;background:#17131d!important;padding:4px 7px!important}
+ #qaWelcome .qaHomeCompactFold>summary{list-style:none;cursor:pointer;color:#e7c994;font-size:13px!important;font-weight:650;padding:8px!important}
+ #qaWelcome .qaHomeCompactFold>summary::-webkit-details-marker{display:none}
+ #qaWelcome .qaHomeCompactFold>summary::after{content:' ＋';float:right}
+ #qaWelcome .qaHomeCompactFold[open]>summary::after{content:' −'}
+ #qaWelcome .qaHomeCompactFold .qaHomeExtras{margin:4px!important}
  #qaWelcome .qaCompactLibraryBelowBanner{margin:0!important;padding:8px!important;background:#121217!important;border:1px solid #38323c!important;border-radius:12px!important}
  #qaWelcome .qaCompactLibraryBelowBanner .qaShowcase{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(108px,1fr))!important;gap:7px!important}
  #qaWelcome .qaCompactLibraryBelowBanner [data-collection]{min-width:0!important;border-radius:9px!important;padding:5px!important;box-shadow:none!important}
