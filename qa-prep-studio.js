@@ -202,7 +202,9 @@ const qaRailCSS=document.createElement('style');qaRailCSS.textContent=`
 #qaPrepStudio .qaActualSideRow .qpStage{min-width:0;width:100%;box-sizing:border-box}
 #qaPrepStudio .qpToolNav{display:none!important}
 #qaPrepStudio #qaUnderVideoTools{width:100%;box-sizing:border-box;min-width:0;position:static!important}
-#qaUnderVideoTools [hidden]{display:none!important}
+#qaSceneLib #qaUnderVideoTools [hidden]{display:none!important}
+#qaSceneLib #qaUnderVideoTools .qsl-layout[hidden]{display:none!important}
+#qaPrepStudio .qaActualRail button:focus-visible{outline:2px solid #ffe0a0;outline-offset:2px}
 `;document.head.append(qaRailCSS);
 function qaPlaceTools(){const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]'))button.setAttribute('aria-pressed',String((button.dataset.tool||button.dataset.qaEditorMode)===selected));for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
