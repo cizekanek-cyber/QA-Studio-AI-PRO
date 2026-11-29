@@ -206,6 +206,19 @@ const qaRailCSS=document.createElement('style');qaRailCSS.textContent=`
 #qaSceneLib #qaUnderVideoTools .qsl-layout[hidden]{display:none!important}
 #qaPrepStudio .qaActualRail button:focus-visible{outline:2px solid #ffe0a0;outline-offset:2px}
 `;document.head.append(qaRailCSS);
+const fantasyStyle=document.createElement('style');fantasyStyle.textContent=`
+#qaPrepStudio{background:radial-gradient(ellipse at 50% 0%,#32204488,transparent 60%),#09080e!important}
+#qaPrepStudio .qaActualSideRow .qpStage{position:relative;border:2px solid #bfa16a!important;border-radius:14px!important;background:linear-gradient(145deg,#21152d,#09090f 65%)!important;box-shadow:0 0 18px #9766cf30,inset 0 0 12px #d7b16b25!important}
+#qaPrepStudio .qaActualSideRow .qpStage::before,#qaPrepStudio .qaActualSideRow .qpStage::after{content:'✦';position:absolute;top:-8px;color:#ffe0a0;font-size:14px;line-height:14px;pointer-events:none;text-shadow:0 0 8px #d7aaff;z-index:2}
+#qaPrepStudio .qaActualSideRow .qpStage::before{left:7px}#qaPrepStudio .qaActualSideRow .qpStage::after{right:7px}
+#qaPrepStudio .qaActualRail button{background:radial-gradient(ellipse at top,#67478066,transparent 70%),linear-gradient(145deg,#30243d,#100e18)!important;border:1px solid #a68a59!important;color:#f6dfb5!important;box-shadow:inset 0 1px 0 #e8c88d33,0 2px 5px #0005!important;transition:box-shadow .18s,border-color .18s}
+#qaPrepStudio .qaActualRail button[aria-pressed=true]{background:radial-gradient(ellipse at top,#8d62bc88,transparent 85%),#261a37!important;border-color:#ffe2a2!important;box-shadow:0 0 12px #bc8aff77,inset 0 0 8px #f1cf7655!important}
+#qaPrepStudio #qaUnderVideoTools{background:linear-gradient(145deg,#20172c,#100e17 75%)!important;border:1px solid #92774e!important;border-radius:12px!important;padding:10px!important;box-shadow:inset 0 1px 0 #e9c68122}
+#qaPrepStudio .qpTimelineFold{background:linear-gradient(135deg,#21182e,#100e17)!important;border:1px solid #806b50!important}
+#qaPrepStudio .qpToolPanel h3,#qaPrepStudio summary{color:#f0d49e!important}
+@media(prefers-reduced-motion:reduce){#qaPrepStudio .qaActualRail button{transition:none}}
+`;document.head.append(fantasyStyle);
+
 function qaPlaceTools(){const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]'))button.setAttribute('aria-pressed',String((button.dataset.tool||button.dataset.qaEditorMode)===selected));for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
