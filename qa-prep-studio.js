@@ -276,17 +276,19 @@ const qaImportButton=document.createElement('button');qaImportButton.type='butto
 qaImportButton.onclick=()=>qaImportInput.click();
 qaImportInput.onchange=async()=>{const files=Array.from(qaImportInput.files||[]);qaImportInput.value='';if(!files.length)return;if(await window.qaCheckEditorAccess?.()!==true)return;for(const file of files){const track=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':file.type.startsWith('audio/')?'sound':null;if(!track||!tracks.includes(track)){status('Nepodporovaný typ souboru.','Unsupported media type.');continue}addFile(track,file,file.name);}window.qaOpenEditorMode?.('video');fold.open=true;};
 qaImportRow.append(qaImportButton,qaImportInput);qaActualSideRow.after(qaImportRow);qaImportRow.after(panel);
-const transport=q('qpPlay').parentElement;transport.classList.add('qaCompactTransport');
+const transport=q('qpPlay').parentElement;transport.classList.add('qaCompactTransport');const scrub=q('qpSeek').parentElement;transport.append(scrub);qaActualSideRow.after(transport);
 for(const [id,symbol] of [['qpPlay','▶'],['qpPause','■']]){const button=q(id);button.setAttribute('aria-label',button.textContent);button.title=button.textContent;button.classList.add('qaTransportIcon');button.dataset.symbol=symbol;}
 const toolFold=document.createElement('details');toolFold.className='qaSelectedToolFold';const toolSummary=document.createElement('summary');toolSummary.textContent='Nástroje / Tools';toolFold.append(toolSummary);panel.before(toolFold);toolFold.append(panel);
 for(const d of [fold,saveFold,prompt,help]){d.open=false;d.addEventListener('toggle',()=>{if(d.open)for(const other of [fold,saveFold,prompt,help])if(other!==d)other.open=false;});}
 window.addEventListener('qa:motion-mode',e=>{toolFold.open=e.detail!=='locked';});
 const compactFinal=document.createElement('style');compactFinal.textContent=`
-#qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(38px,9vw,54px) minmax(0,1fr) clamp(38px,9vw,54px)!important;gap:3px!important}
-#qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:36px!important;height:auto!important;aspect-ratio:1/1;font-size:9px!important;padding:2px!important;border-radius:6px!important}
+#qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(32px,7vw,40px) minmax(0,1fr) clamp(32px,7vw,40px)!important;gap:3px!important}
+#qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:30px!important;height:auto!important;aspect-ratio:1/1;font-size:8px!important;padding:1px!important;border-radius:7px!important;background:#19171e!important;border:1px solid #685a48!important;box-shadow:none!important;text-shadow:none!important}
 #qaPrepStudio .qaActualSideRow .qpStage{padding:2px!important}
-#qaPrepStudio .qaCompactTransport{display:flex!important;justify-content:center;gap:6px!important;margin:3px 0!important}
-#qaPrepStudio .qaCompactTransport .qaTransportIcon{font-size:0!important;min-height:36px!important;width:42px!important;padding:0!important}
+#qaPrepStudio .qaCompactTransport{display:flex!important;align-items:center;justify-content:center;gap:6px!important;margin:5px 0!important;padding:5px!important;background:#15131a;border:1px solid #39313e;border-radius:12px;flex-wrap:wrap}
+#qaPrepStudio .qaCompactTransport .qaTransportIcon{font-size:0!important;min-height:32px!important;width:36px!important;padding:0!important;border-radius:8px!important;background:#26212d!important}
+#qaPrepStudio .qaCompactTransport input[type=range]{min-width:0;width:100%;accent-color:#cba76b}
+#qaPrepStudio .qaCompactTransport>div{flex:1;min-width:90px}
 #qaPrepStudio .qaTransportIcon::after{content:attr(data-symbol);font-size:18px}
 #qaPrepStudio .qaSelectedToolFold{width:100%;min-width:0;border:1px solid #92734c;border-radius:8px;padding:4px;box-sizing:border-box}
 #qaPrepStudio .qaSelectedToolFold>summary{cursor:pointer;padding:8px;color:#f3d59c}
