@@ -36,7 +36,7 @@ f.addEventListener('load',async function(){
    const doc=f.contentDocument;
    if(doc&&!doc.getElementById('qaObsidianDesign')){const design=doc.createElement('link');design.id='qaObsidianDesign';design.rel='stylesheet';design.href='./qa-design.css?v=20261127-unified12';doc.head.append(design);}
    if(!doc||!doc.querySelector('.nav'))throw Error('Aplikace nebyla načtena.');
-   const loadModule=script=>new Promise(resolve=>{const old=script.onload;const error=script.onerror;script.onload=e=>{try{old?.call(script,e)}finally{resolve(true)}};script.onerror=e=>{try{error?.call(script,e)}finally{resolve(false)}};script.async=false;doc.body.append(script)});
+   const loadModule=script=>new Promise(resolve=>{const old=script.onload;const error=script.onerror;let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);resolve(ok)};const timer=setTimeout(()=>{script.remove();console.warn('Module load timed out:',script.src);finish(false)},8000);script.onload=e=>{try{old?.call(script,e)}finally{finish(true)}};script.onerror=e=>{try{error?.call(script,e)}finally{finish(false)}};script.async=false;doc.body.append(script)});
    if(!doc.querySelector('script[data-qa-animals]')){
      const script=doc.createElement('script');
      script.src='./qa-animals.js?v=20261127-license01';
@@ -68,7 +68,7 @@ f.addEventListener('load',async function(){
    const deadline=Date.now()+6000;while(!doc.querySelector('#qlaNewLanding .qaHomeShell')&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));
    if(doc.querySelector('#qlaNewLanding .qaHomeShell')){doc.querySelector('.nav button[data-tab="qaWelcome"]')?.click();doc.defaultView.scrollTo(0,0);n.style.display='none';window.qaAttachInstall?.();const requested=new URLSearchParams(location.search).get('studio');if(['image','sound','voice','video','motion','editor'].includes(requested)){doc.defaultView.qaOpenEditorMode?.(requested)}else if(requested==='library'){doc.defaultView.qaOpenSharedLibrary?.('all','all')}}else{n.replaceChildren();const msg=document.createElement('p');msg.textContent='Nová domovská stránka se nenačetla. / Dashboard failed to load.';const retry=document.createElement('button');retry.textContent='Zkusit znovu / Retry';retry.onclick=()=>location.reload();const fallback=document.createElement('button');fallback.textContent='Otevřít dostupný editor / Open editor';fallback.onclick=()=>{n.style.display='none'};n.append(msg,retry,fallback)}
  }catch(e){
-   n.textContent='Studio se nepodařilo načíst v tomto prostředí. Otevři soubor index-1.html přímo z webového serveru.';
+   n.replaceChildren();const message=document.createElement('p');message.textContent='Studio se nepodařilo načíst. / Studio failed to load.';const retry=document.createElement('button');retry.textContent='Zkusit znovu / Retry';retry.onclick=()=>location.reload();const direct=document.createElement('a');direct.textContent='Otevřít editor přímo / Open editor directly';direct.href=f.src;direct.style.color='#fff';n.append(message,retry,direct);
    console.error(e);
  }
 });
