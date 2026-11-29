@@ -139,7 +139,7 @@ function mount(){
  #qaPrepStudio .qpStage canvas.qaEmptyPreview{background:#101010!important} 
  
  @media(max-width:700px){#qaPrepStudio .qpMobileHero{min-height:108px;border:1px solid #b88a38;border-radius:12px;background:linear-gradient(90deg,#08080822,#080808bb),url('./assets/branding/hero.webp') center/cover;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;padding:12px;color:#ffe0a0;text-shadow:0 2px 4px #000}#qaPrepStudio .qpMobileHero strong{font:italic bold 22px Georgia;max-width:150px;text-align:right}#qaPrepStudio .qpMobileTitle{font-size:17px}#qaPrepStudio .qpWorkspace{gap:6px}#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-height:24vh;width:100%;object-fit:contain}#qaPrepStudio .qpToolNav{position:static!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}#qaPrepStudio .qpToolNav button{min-height:48px;background:radial-gradient(ellipse at top,#72501c,#15100a 70%)!important;border:1px solid #b58a43!important;border-radius:9px;font-size:12px!important}#qaPrepStudio .qpTimelineFold{border:1px solid #806336;border-radius:9px;padding:8px}#qaPrepStudio .qpStage .qpActions button{font-size:12px;padding:5px}#qaPrepStudio .qpToolPanel{background:#100e0b}#qa3DPanel [data-controls]{display:grid;grid-template-columns:1fr 1fr;gap:4px}#qa3DPanel input{max-width:100%}} 
- @media(min-width:701px){#qaPrepStudio .qpMobileHero,#qaPrepStudio .qpMobileTitle{display:none}}
+ @media(min-width:701px){#qaPrepStudio .qpMobileTitle{display:none}}
  #qaPrepStudio{background:#0e1016;border-color:#806336;padding:8px;border-radius:12px}
  #qaPrepStudio .qpWorkspace{display:grid;gap:8px;min-width:0}
  #qaPrepStudio .qpStage{background:#08090c;border:1px solid #59472b;border-radius:10px;padding:6px}
@@ -167,7 +167,7 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
  const colors={image:'#7c3aed',motion:'#2563eb',voice:'#be185d',sound:'#047857',effects:'#b45309',video:'#0e7490'};
  const qaApprovedStyle=document.createElement('style');qaApprovedStyle.textContent=`
 #qaPrepStudio{background:#080808!important;border:0!important;padding:5px!important}
-#qaPrepStudio .qpMobileHero{display:none!important}
+#qaPrepStudio .qpMobileHero{display:flex!important;min-height:108px;flex-direction:column;align-items:flex-end;justify-content:center;padding:12px;border:1px solid #b88a38;border-radius:12px;background:linear-gradient(90deg,#08080822,#080808bb),url('./assets/branding/hero.webp') center/cover;color:#ffe0a0;box-sizing:border-box}
 #qaPrepStudio .qpWorkspace{gap:8px!important}
 #qaPrepStudio .qpStage{position:relative;border:1px solid #c79a48!important;border-radius:14px!important;padding:5px!important;box-shadow:0 0 10px #d4a23c25}
 #qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{width:100%;max-height:35vh!important;aspect-ratio:16/9;object-fit:contain;border-radius:10px}
@@ -236,7 +236,7 @@ const approvedStyle=document.createElement('style');approvedStyle.textContent=`
 #qaPrepStudio .qpTimelineFold{border:1px solid #b28a4a!important;border-radius:12px!important}
 @media(max-width:700px){
 #qaPrepStudio .qaActualSideRow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
-#qaPrepStudio .qaActualSideRow .qpStage{grid-column:1/-1;grid-row:1;width:100%!important;margin-bottom:6px}
+#qaPrepStudio .qaActualSideRow .qpStage{grid-column:2;grid-row:1;width:100%!important;margin-bottom:6px}
 #qaPrepStudio .qaActualRail{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px!important;grid-row:2}
 #qaPrepStudio .qaActualRail button{min-height:54px!important;font-size:10px!important;padding:5px 2px!important}
 #qaPrepStudio #qaUnderVideoTools{padding:8px!important;overflow-wrap:anywhere}
