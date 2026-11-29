@@ -218,6 +218,23 @@ const fantasyStyle=document.createElement('style');fantasyStyle.textContent=`
 #qaPrepStudio .qpToolPanel h3,#qaPrepStudio summary{color:#f0d49e!important}
 @media(prefers-reduced-motion:reduce){#qaPrepStudio .qaActualRail button{transition:none}}
 `;document.head.append(fantasyStyle);
+const futureStyle=document.createElement('style');futureStyle.textContent=`
+#qaPrepStudio{background:radial-gradient(ellipse at 12% 5%,#39236566,transparent 48%),radial-gradient(ellipse at 100% 30%,#074c6550,transparent 55%),#080b14!important;padding:10px!important}
+#qaPrepStudio .qaActualSideRow{gap:7px;grid-template-columns:clamp(49px,15vw,94px) minmax(0,1fr) clamp(49px,15vw,94px)}
+#qaPrepStudio .qaActualSideRow .qpStage{border:1px solid transparent!important;background:linear-gradient(#090c16,#090c16) padding-box,linear-gradient(135deg,#ad8aff,#54d9e8,#e4bd79) border-box!important;box-shadow:0 0 24px #7159d333,0 8px 24px #0008!important;border-radius:18px!important}
+#qaPrepStudio .qaActualSideRow .qpStage::before,#qaPrepStudio .qaActualSideRow .qpStage::after{content:'';width:20px;height:3px;border-radius:8px;background:#a5f4ff;top:0;box-shadow:0 0 12px #68dcff}
+#qaPrepStudio .qaActualRail button{position:relative;min-height:55px!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid #7473a85e!important;border-radius:13px!important;background:radial-gradient(ellipse at 50% 0%,#7255bb55,transparent 85%),linear-gradient(150deg,#22283d,#0e1322)!important;color:#e9ecff!important;box-shadow:inset 0 1px 0 #c5b8ff30,0 4px 8px #0006!important}
+#qaPrepStudio .qaActualRail button::before{content:attr(data-glyph);font-size:23px;line-height:1;color:#bcefff;text-shadow:0 0 9px #7b9cff}
+#qaPrepStudio .qaActualRail button[aria-pressed=true]{background:linear-gradient(145deg,#42336e,#123c50)!important;border-color:#9cefff!important;box-shadow:0 0 14px #58d8fa55,inset 0 0 12px #9c77ff44!important;color:white!important}
+#qaPrepStudio #qaUnderVideoTools{background:linear-gradient(140deg,#1b2035,#101421)!important;border:1px solid #676ca66b!important;border-radius:16px!important;box-shadow:0 8px 24px #0004,inset 0 1px 0 #a6a4ff22}
+#qaPrepStudio .qpTimelineFold{background:#12192a!important;border-color:#575c83!important}
+#qaPrepStudio .qpToolPanel h3,#qaPrepStudio summary{color:#cceaff!important}
+#qaPrepStudio .qaProjectActions button{background:linear-gradient(120deg,#a9a0ff,#79e6e9)!important;color:#101426!important;border:0!important;border-radius:10px!important}
+@media(hover:hover){#qaPrepStudio .qaActualRail button:hover{border-color:#b4eaff!important;box-shadow:0 0 14px #7d9dff66!important}}
+`;document.head.append(futureStyle);
+function qaFutureIcons(){const glyphs={image:'▧',video:'▷',voice:'♩',sound:'♫',motion:'✦',backgrounds:'◈',objects:'♙',living:'♧',funny:'✧',editor:'▣'};for(const b of workspace.querySelectorAll('[data-qa-rail]')){const k=b.dataset.tool||b.dataset.qaEditorMode;b.dataset.glyph=glyphs[k]||'⬡'}}
+new MutationObserver(qaFutureIcons).observe(qaLeftRail,{childList:true});new MutationObserver(qaFutureIcons).observe(qaRightRail,{childList:true});qaFutureIcons();
+
 
 function qaPlaceTools(){const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]'))button.setAttribute('aria-pressed',String((button.dataset.tool||button.dataset.qaEditorMode)===selected));for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
