@@ -284,6 +284,7 @@ window.addEventListener('qa:motion-mode',e=>{toolFold.open=e.detail!=='locked';}
 function qaPlainRailIcons(){const icons={image:'▧',backgrounds:'▤',objects:'◇',living:'♧',funny:'☺',motion:'↗',video:'▸',editor:'✎',voice:'♩',sound:'♫'};for(const b of workspace.querySelectorAll('[data-qa-rail]')){const key=b.dataset.tool||b.dataset.qaEditorMode;const label=b.textContent.trim();if(label){b.title=label;b.setAttribute('aria-label',label)}b.dataset.plainIcon=icons[key]||'⋯';}}
 qaPlainRailIcons();new MutationObserver(qaPlainRailIcons).observe(tools,{childList:true});window.addEventListener('qa:language',qaPlainRailIcons);
 const imagePanel=q('qpImage'),imageGrid=imagePanel.querySelector('.qpGrid');const miniMenu=document.createElement('div');miniMenu.className='qaMiniMenu';imageGrid.before(miniMenu);for(const [id,cs,en] of [['qpBright','Jas','Brightness'],['qpContrast','Kontrast','Contrast'],['qpSat','Sytost','Saturation'],['qpRotate','Otočení','Rotation'],['qpRatio','Formát','Ratio']]){const control=q(id).closest('label');const d=document.createElement('details');const summary=document.createElement('summary');summary.dataset.cs=cs;summary.dataset.en=en;summary.textContent=cs;d.append(summary,control);miniMenu.append(d);d.addEventListener('toggle',()=>{if(d.open)for(const other of miniMenu.children)if(other!==d)other.open=false;});}imageGrid.remove();
+for(const id of ['qpSound','qpVoice','qpVideo']){const section=q(id);for(const grid of [...section.querySelectorAll('.qpGrid')]){const menu=document.createElement('div');menu.className='qaMiniMenu';grid.before(menu);for(const control of [...grid.children]){const label=control.querySelector('[data-cs]');if(!label) {menu.append(control);continue;}const d=document.createElement('details'),summary=document.createElement('summary');summary.dataset.cs=label.dataset.cs;summary.dataset.en=label.dataset.en;summary.textContent=label.textContent;d.append(summary,control);menu.append(d);d.addEventListener('toggle',()=>{if(d.open)for(const other of menu.querySelectorAll('details'))if(other!==d)other.open=false;});}grid.remove();}}
 const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(32px,7vw,40px) minmax(0,1fr) clamp(32px,7vw,40px)!important;gap:3px!important}
 #qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:30px!important;height:auto!important;aspect-ratio:1/1;font-size:8px!important;padding:1px!important;border-radius:7px!important;background:#19171e!important;border:1px solid #685a48!important;box-shadow:none!important;text-shadow:none!important}
@@ -330,6 +331,12 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaMiniMenu summary{font-size:11px!important;padding:5px 2px!important;cursor:pointer;text-align:center}
 #qaPrepStudio .qaMiniMenu label{display:block;padding:5px}
 #qaPrepStudio .qaMiniMenu input,#qaPrepStudio .qaMiniMenu select{width:100%;box-sizing:border-box}
+#qaPrepStudio .qaMiniMenu details:not([open]){flex:0 1 auto;min-width:42px}
+#qaPrepStudio .qaMiniMenu summary{list-style:none}
+#qaPrepStudio .qaMiniMenu summary::-webkit-details-marker{display:none}
+#qaPrepStudio .qaMiniMenu summary::before{content:'＋ ';color:#cba76b}
+#qaPrepStudio .qaMiniMenu details[open] summary::before{content:'− '}
+@media(max-width:700px){#qaSceneLib #qaUnderVideoTools img{max-height:96px;object-fit:contain}#qaSceneLib #qaUnderVideoTools .qsl-gallery img{max-height:80px}#qaPrepStudio .qaMiniMenu details{padding:2px 5px}#qaPrepStudio .qaMiniMenu summary{font-size:11px!important}}
 `;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
