@@ -187,24 +187,7 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 #qaInlineLibrary [data-categories] button{border-radius:10px!important;border:1px solid #d5a04c!important;box-shadow:0 0 5px #c38a3633!important}
 `;document.head.append(qaApprovedStyle);
 const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=()=>q('qpSpec').click();const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a export';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);
-const qaIvoryStyle=document.createElement('style');qaIvoryStyle.textContent=`
-#qaSceneLib,#qaSceneLib #qaPrepStudio,#qaSceneLib #qaUnifiedDrawer,#qaSceneLib .qpWorkspace{background:#f8f3e9!important;color:#403529!important;border-color:#d9c7a4!important}
-#qaSceneLib #qaPrepStudio{padding:12px!important;border-radius:20px!important}
-#qaSceneLib .qpMobileTitle,#qaSceneLib h2,#qaSceneLib h3,#qaSceneLib label,#qaSceneLib summary{color:#57432c!important}
-#qaSceneLib .qpStage{background:#fffdf8!important;border:2px solid #c6a66b!important;padding:9px!important;border-radius:20px!important;box-shadow:0 5px 18px #73562c20!important}
-#qaSceneLib .qpStage canvas,#qaSceneLib .qpStage video{background:#292622!important;border-radius:12px!important}
-#qaSceneLib .qpToolNav{background:#f8f3e9!important;gap:7px!important}
-#qaSceneLib .qpToolNav button,#qaSceneLib button{color:#59452d!important;background:linear-gradient(145deg,#fffdf7,#efe3cc)!important;border:1px solid #d1b785!important;border-radius:12px!important;box-shadow:0 2px 5px #70552b15!important}
-#qaSceneLib .qpToolNav button::before{color:#a47b39!important}
-#qaSceneLib .qpToolNav button[aria-pressed=true]{background:#e8d4ae!important;border-color:#a77c39!important;box-shadow:inset 0 0 0 1px #a77c39!important}
-#qaSceneLib .qpToolPanel,#qaSceneLib .qpTimelineFold,#qaSceneLib .qpTimeline,#qaSceneLib .qsl-editor,#qaSceneLib [data-qu-drawer],#qaSceneLib #qaSharedLibrary{background:#fffaf1!important;color:#403529!important;border-color:#ddcba9!important;border-radius:14px!important}
-#qaSceneLib input,#qaSceneLib select,#qaSceneLib textarea{background:#fffdf8!important;color:#403529!important;border:1px solid #d6c29e!important}
-#qaSceneLib #qaInlineLibrary h2,#qaSceneLib #qaInlineLibrary small{color:#57432c!important}
-#qaSceneLib #qaInlineLibrary article{background:#fffaf1!important;border-color:#d1b785!important;color:#403529!important}
-#qaSceneLib .qaProjectActions button{background:linear-gradient(145deg,#e9d3a4,#c6a165)!important;color:#392b19!important}
-#qaSceneLib .qpStage .qpActions{justify-content:center}
-@media(min-width:900px){#qaSceneLib .qpWorkspace{max-width:1100px;margin:auto}#qaSceneLib .qpToolNav{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
-`;document.head.append(qaIvoryStyle);
+
 const qaUnderVideoStyle=document.createElement('style');qaUnderVideoStyle.textContent='#qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important;align-items:stretch!important}#qaPrepStudio .qpStage{order:0!important}#qaPrepStudio .qpToolNav{order:1!important}#qaUnderVideoTools{order:2!important;width:100%!important;position:static!important}#qaInlineLibrary{order:3!important}#qaPrepStudio .qpTimelineFold{order:4!important}#qaPrepStudio .qaProjectActions{order:5!important}';document.head.append(qaUnderVideoStyle);
 const qaSideStyle=document.createElement('style');qaSideStyle.textContent=`
 #qaPrepStudio .qpWorkspace{display:grid!important;grid-template-columns:minmax(42px,64px) minmax(0,1fr) minmax(42px,64px)!important;gap:6px!important;align-items:start!important}
@@ -221,6 +204,13 @@ const qaSideStyle=document.createElement('style');qaSideStyle.textContent=`
 #qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-width:100%!important}
 `;document.head.append(qaSideStyle);
 const qaArrangeSides=()=>{const buttons=[...tools.querySelectorAll('button')].filter(b=>!b.hidden);const half=Math.ceil(buttons.length/2);const height=Math.max(32,Math.min(48,Math.floor((stage.offsetHeight||240)/Math.max(1,half))-4));buttons.forEach((b,n)=>{b.style.setProperty('--qa-side-col',n<half?'1':'3');b.style.setProperty('--qa-side-height',height+'px');b.style.setProperty('--qa-side-top',((n%half)*(height+4))+'px')});stage.style.minHeight=(half*(height+4))+'px'};new MutationObserver(qaArrangeSides).observe(tools,{childList:true,subtree:true});if(typeof ResizeObserver==='function')new ResizeObserver(qaArrangeSides).observe(stage);qaArrangeSides();
+const qaOriginalConcept=document.createElement('style');qaOriginalConcept.textContent=`
+#qaPrepStudio .qpStage{border:2px solid #b68b45!important;border-radius:16px!important;box-shadow:0 4px 18px #0005!important}
+#qaPrepStudio .qpToolNav button{border:1px solid #b68b45!important;border-radius:9px!important}
+#qaPrepStudio .qpMobileTitle{order:0!important}
+#qaPrepStudio .qpToolNav button:focus-visible{outline:2px solid #e5c37d;outline-offset:2px}
+#qaUnderVideoTools{min-width:0!important}
+`;document.head.append(qaOriginalConcept);
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
