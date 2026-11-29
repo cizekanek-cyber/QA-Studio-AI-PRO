@@ -188,3 +188,12 @@ test('Editor provides branded empty stage and local media recovery',()=>{
   assert.match(prep,/qaScheduleClipsSave\(\)/);
   assert.match(prep,/qaDownloadBackground\.onclick/);
 });
+
+test('Motion studio includes local 2D arm movement and controls',()=>{
+ const motion=file('qa-motion.js');
+ assert.match(motion,/value="arms"/);
+ assert.match(motion,/s\.object==='arms'/);
+ assert.match(motion,/qmStrength/);
+ assert.match(motion,/qmSpeed/);
+ assert.match(motion,/qmExport/);
+});
