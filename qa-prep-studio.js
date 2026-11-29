@@ -187,6 +187,24 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 #qaInlineLibrary [data-categories] button{border-radius:10px!important;border:1px solid #d5a04c!important;box-shadow:0 0 5px #c38a3633!important}
 `;document.head.append(qaApprovedStyle);
 const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=()=>q('qpSpec').click();const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a export';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);
+const qaIvoryStyle=document.createElement('style');qaIvoryStyle.textContent=`
+#qaSceneLib,#qaSceneLib #qaPrepStudio,#qaSceneLib #qaUnifiedDrawer,#qaSceneLib .qpWorkspace{background:#f8f3e9!important;color:#403529!important;border-color:#d9c7a4!important}
+#qaSceneLib #qaPrepStudio{padding:12px!important;border-radius:20px!important}
+#qaSceneLib .qpMobileTitle,#qaSceneLib h2,#qaSceneLib h3,#qaSceneLib label,#qaSceneLib summary{color:#57432c!important}
+#qaSceneLib .qpStage{background:#fffdf8!important;border:2px solid #c6a66b!important;padding:9px!important;border-radius:20px!important;box-shadow:0 5px 18px #73562c20!important}
+#qaSceneLib .qpStage canvas,#qaSceneLib .qpStage video{background:#292622!important;border-radius:12px!important}
+#qaSceneLib .qpToolNav{background:#f8f3e9!important;gap:7px!important}
+#qaSceneLib .qpToolNav button,#qaSceneLib button{color:#59452d!important;background:linear-gradient(145deg,#fffdf7,#efe3cc)!important;border:1px solid #d1b785!important;border-radius:12px!important;box-shadow:0 2px 5px #70552b15!important}
+#qaSceneLib .qpToolNav button::before{color:#a47b39!important}
+#qaSceneLib .qpToolNav button[aria-pressed=true]{background:#e8d4ae!important;border-color:#a77c39!important;box-shadow:inset 0 0 0 1px #a77c39!important}
+#qaSceneLib .qpToolPanel,#qaSceneLib .qpTimelineFold,#qaSceneLib .qpTimeline,#qaSceneLib .qsl-editor,#qaSceneLib [data-qu-drawer],#qaSceneLib #qaSharedLibrary{background:#fffaf1!important;color:#403529!important;border-color:#ddcba9!important;border-radius:14px!important}
+#qaSceneLib input,#qaSceneLib select,#qaSceneLib textarea{background:#fffdf8!important;color:#403529!important;border:1px solid #d6c29e!important}
+#qaSceneLib #qaInlineLibrary h2,#qaSceneLib #qaInlineLibrary small{color:#57432c!important}
+#qaSceneLib #qaInlineLibrary article{background:#fffaf1!important;border-color:#d1b785!important;color:#403529!important}
+#qaSceneLib .qaProjectActions button{background:linear-gradient(145deg,#e9d3a4,#c6a165)!important;color:#392b19!important}
+#qaSceneLib .qpStage .qpActions{justify-content:center}
+@media(min-width:900px){#qaSceneLib .qpWorkspace{max-width:1100px;margin:auto}#qaSceneLib .qpToolNav{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
+`;document.head.append(qaIvoryStyle);
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
