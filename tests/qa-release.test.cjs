@@ -207,8 +207,11 @@ test('Motion studio includes local 2D arm movement and controls',()=>{
 
 test('Library template insertion targets the embedded editor without legacy tab navigation',()=>{
  const lib=file('qa-shared-library.js');
- assert.match(lib,/window\.qaOpenEditorMode\?\.\('editor'\)/);
- assert.match(lib,/qslBgUpload/);
+ assert.match(lib,/qa:insert-template/);
+ assert.match(lib,/qa:insert-cutout/);
+ const prep=file('qa-prep-studio.js');
+ assert.match(prep,/addEventListener\('qa:insert-template'/);
+ assert.match(prep,/addEventListener\('qa:insert-cutout'/);
  assert.match(lib,/qaSceneLib'\)\?\.scrollIntoView/);
 });
 test('Editor exposes direct photo and video editing switches',()=>{
