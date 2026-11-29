@@ -283,6 +283,24 @@ for(const d of [fold,saveFold,prompt,help]){d.open=false;d.addEventListener('tog
 window.addEventListener('qa:motion-mode',e=>{toolFold.open=e.detail!=='locked';});
 function qaPlainRailIcons(){const icons={image:'▧',backgrounds:'▤',objects:'◇',living:'♧',funny:'☺',motion:'↗',video:'▸',editor:'✎',voice:'♩',sound:'♫'};for(const b of workspace.querySelectorAll('[data-qa-rail]')){const key=b.dataset.tool||b.dataset.qaEditorMode;const label=b.textContent.trim();if(label){b.title=label;b.setAttribute('aria-label',label)}b.dataset.plainIcon=icons[key]||'⋯';}}
 qaPlainRailIcons();new MutationObserver(qaPlainRailIcons).observe(tools,{childList:true});window.addEventListener('qa:language',qaPlainRailIcons);
+// Keep image controls in small mutually exclusive tabs, without moving the rendering canvas.
+const qaImage=q('qpImage');
+if(qaImage&&!qaImage.querySelector('.qaImageTabs')){
+ const tabs=document.createElement('div');tabs.className='qaImageTabs';
+ const specs=[['qpImageFile','Soubor'],['qpImageCanvas','Náhled'],['qpBright','Jas'],['qpContrast','Kontrast'],['qpSat','Sytost'],['qpRotate','Otočení'],['qpRatio','Formát']];
+ for(const [id,title] of specs){
+  const el=q(id);if(!el)continue;
+  const item=id==='qpImageCanvas'?el:el.closest('label');
+  if(!item)continue;
+  const tab=document.createElement('details');tab.className='qaImageTab';
+  const head=document.createElement('summary');head.textContent=title;
+  tab.append(head,item);tabs.append(tab);
+  tab.addEventListener('toggle',()=>{if(tab.open)for(const other of tabs.querySelectorAll('details'))if(other!==tab)other.open=false;});
+ }
+ const actions=qaImage.querySelector('.qpActions');
+ if(actions){const tab=document.createElement('details');tab.className='qaImageTab';const head=document.createElement('summary');head.textContent='Akce';tab.append(head,actions);tabs.append(tab);tab.addEventListener('toggle',()=>{if(tab.open)for(const other of tabs.querySelectorAll('details'))if(other!==tab)other.open=false;});}
+ qaImage.prepend(tabs);
+}
 const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(32px,7vw,40px) minmax(0,1fr) clamp(32px,7vw,40px)!important;gap:3px!important}
 #qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:30px!important;height:auto!important;aspect-ratio:1/1;font-size:8px!important;padding:1px!important;border-radius:7px!important;background:#19171e!important;border:1px solid #685a48!important;box-shadow:none!important;text-shadow:none!important}
@@ -322,6 +340,16 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio #qaUnderVideoTools button{font-size:12px!important;min-height:32px!important;padding:5px 7px!important;box-shadow:none!important}
 #qaPrepStudio #qaUnderVideoTools input,#qaPrepStudio #qaUnderVideoTools select{max-width:100%!important;min-width:0!important;font-size:13px!important}
 }
+#qaPrepStudio .qaImageTabs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px;margin:6px 0}
+#qaPrepStudio .qaImageTab{min-width:0;border:1px solid #756044;border-radius:8px;background:#1b171b;padding:3px 7px;max-width:100%}
+#qaPrepStudio .qaImageTab>summary{font-size:12px!important;color:#e7d0a4;cursor:pointer;list-style:none;padding:4px!important}
+#qaPrepStudio .qaImageTab>summary::-webkit-details-marker{display:none}
+#qaPrepStudio .qaImageTab[open]{flex:1 0 100%;box-sizing:border-box}
+#qaPrepStudio .qaImageTab label{display:block;margin:5px 0!important}
+#qaPrepStudio .qaImageTab input[type=range],#qaPrepStudio .qaImageTab select{width:100%;box-sizing:border-box}
+#qaPrepStudio .qaImageTab canvas{display:block;width:100%;height:auto;max-height:42vh;object-fit:contain}
+#qaPrepStudio .qaImageTab .qpActions{display:flex;flex-wrap:wrap;gap:5px}
+#qaPrepStudio .qaImageTab .qpActions button{font-size:12px!important;padding:7px!important}
 `;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
