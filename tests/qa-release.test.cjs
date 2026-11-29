@@ -170,3 +170,21 @@ require('node:test')('native branding works before any asset downloads and falls
  assert.equal(window.qaBrandingElement('unknown','en'),null);
  assert.ok(window.qaBrandingElement('plazi','cs'));
 });
+
+test('Homepage keeps all category cards in one collapsed library',()=>{
+  const landing=file('qa-landing.js');
+  assert.match(landing,/libraryFold=document\.createElement\('details'\)/);
+  assert.match(landing,/libraryFold\.append\(librarySummary,coll\)/);
+  assert.match(landing,/coll\.querySelectorAll\('\.qaShowcase \[data-collection\]'\)\.forEach\(card=>\{card\.hidden=false/);
+  assert.match(landing,/showAll\.hidden=true/);
+  assert.match(landing,/belowFold=document\.createElement\('details'\)/);
+});
+test('Editor provides branded empty stage and local media recovery',()=>{
+  const prep=file('qa-prep-studio.js');
+  assert.match(prep,/qaBrandPlaceholder\.src='\.\/assets\/branding\/hero\.webp'/);
+  assert(fs.existsSync(path.join(root,'assets/branding/hero.webp')));
+  assert.match(prep,/qaRestoreBackground\(\);qaRestoreClips\(\)/);
+  assert.match(prep,/function qaSaveClips\(/);
+  assert.match(prep,/qaScheduleClipsSave\(\)/);
+  assert.match(prep,/qaDownloadBackground\.onclick/);
+});
