@@ -277,10 +277,11 @@ qaImportButton.onclick=()=>qaImportInput.click();
 qaImportInput.onchange=async()=>{const files=Array.from(qaImportInput.files||[]);qaImportInput.value='';if(!files.length)return;if(await window.qaCheckEditorAccess?.()!==true)return;for(const file of files){const track=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':file.type.startsWith('audio/')?'sound':null;if(!track||!tracks.includes(track)){status('Nepodporovaný typ souboru.','Unsupported media type.');continue}addFile(track,file,file.name);if(track==='image')qaSetBackground(file);}if(files.some(f=>f.type.startsWith('video/')))window.qaOpenEditorMode?.('video');fold.open=true;};
 qaImportRow.append(qaImportButton,qaImportInput);qaActualSideRow.after(qaImportRow);qaImportRow.after(panel);
 // Uploaded artwork is a persistent stage background, not a temporary tab preview.
-const qaBrandPlaceholder=document.createElement('img');
+const qaBrandPlaceholder=document.createElement('div');
 qaBrandPlaceholder.className='qaBrandPlaceholder';
-qaBrandPlaceholder.src='./assets/branding/hero.webp';
-qaBrandPlaceholder.alt='QA Studio AI PRO – úvodní náhled';
+qaBrandPlaceholder.setAttribute('role','img');
+qaBrandPlaceholder.setAttribute('aria-label','QA Studio AI PRO – logo editoru');
+qaBrandPlaceholder.innerHTML='<span class="qaBrandMark" aria-hidden="true">QA</span><strong>QA STUDIO <em>AI PRO</em></strong><small>CREATE · EDIT · ANIMATE</small>';
 stage.prepend(qaBrandPlaceholder);
 const qaBackground=document.createElement('img');qaBackground.className='qaPersistentBackground';qaBackground.alt='Vložené pozadí';qaBackground.hidden=true;stage.prepend(qaBackground);
 const qaReplace=document.createElement('button');qaReplace.type='button';qaReplace.className='qaReplaceBackground';qaReplace.textContent='Změnit pozadí';qaReplace.hidden=true;qaReplace.onclick=()=>qaImportInput.click();qaImportRow.after(qaReplace);
@@ -370,7 +371,7 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaImageTab .qpActions{display:flex;flex-wrap:wrap;gap:5px}
 #qaPrepStudio .qaImageTab .qpActions button{font-size:12px!important;padding:7px!important}
 #qaPrepStudio .qpStage{position:relative}
-#qaPrepStudio .qaBrandPlaceholder{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#08070e;z-index:5;pointer-events:none}
+#qaPrepStudio .qaBrandPlaceholder{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(ellipse at 50% 42%,#30205b 0%,#100d21 55%,#08070e 100%);z-index:5;pointer-events:none;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:clamp(3px,1.1vw,12px);color:#f6f0ff;text-align:center;overflow:hidden}#qaPrepStudio .qaBrandPlaceholder .qaBrandMark{width:clamp(48px,11vw,104px);height:clamp(48px,11vw,104px);border:2px solid #d7b5ff;border-radius:50%;display:grid;place-items:center;font:bold clamp(22px,5vw,45px) Georgia,serif;color:#f7e8ff;box-shadow:0 0 30px #9c60ff66,inset 0 0 16px #8b5cd744}#qaPrepStudio .qaBrandPlaceholder strong{font-size:clamp(13px,3vw,28px);letter-spacing:.1em}#qaPrepStudio .qaBrandPlaceholder em{font-style:normal;color:#c5a3ff}#qaPrepStudio .qaBrandPlaceholder small{font-size:clamp(8px,1.1vw,12px);letter-spacing:.22em;color:#c6b7df}
 #qaPrepStudio .qaBrandPlaceholder[hidden]{display:none!important}
 #qaPrepStudio .qaPersistentBackground:not([hidden]){z-index:5!important}
 #qaPrepStudio .qaPersistentBackground{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none;background:#09090e}
