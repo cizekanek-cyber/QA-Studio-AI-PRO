@@ -99,13 +99,13 @@ if(originalEditor){
  originalEditor.classList.add('qaEmbeddedHomeEditor');heroGroup.after(originalEditor);
  originalEditor.classList.add('active');originalEditor.hidden=false;
  // The home screen owns the editor; selecting the legacy editor tab must not hide home.
- const legacyEditorButton=nav.querySelector('button[data-tab="qaSceneLib"]');
+ const legacyEditorButton=document.querySelector('.nav button[data-tab="qaSceneLib"]');
  if(legacyEditorButton&&!legacyEditorButton.dataset.qaHomeRedirect){
   legacyEditorButton.dataset.qaHomeRedirect='1';
   legacyEditorButton.addEventListener('click',event=>{
    if(!originalEditor.classList.contains('qaEmbeddedHomeEditor'))return;
    event.preventDefault();event.stopImmediatePropagation();
-   nav.querySelector('button[data-tab="qaWelcome"]')?.click();
+   document.querySelector('.nav button[data-tab="qaWelcome"]')?.click();
    window.qaOpenEditorMode?.('editor');
   },true);
  }
