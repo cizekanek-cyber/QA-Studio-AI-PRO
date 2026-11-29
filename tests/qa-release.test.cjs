@@ -181,7 +181,9 @@ test('Homepage keeps all category cards in one collapsed library',()=>{
 });
 test('Editor provides branded empty stage and local media recovery',()=>{
   const prep=file('qa-prep-studio.js');
-  assert.match(prep,/qaBrandPlaceholder\.src='\.\/assets\/branding\/hero\.webp'/);
+  assert.match(prep,/qaBrandPlaceholder\.innerHTML=/);
+  assert.match(prep,/qaBrandMark/);
+  assert.doesNotMatch(prep,/qaBrandPlaceholder\.src='\.\/assets\/branding\/hero\.webp'/);
   assert(fs.existsSync(path.join(root,'assets/branding/hero.webp')));
   assert.match(prep,/qaRestoreBackground\(\);qaRestoreClips\(\)/);
   assert.match(prep,/function qaSaveClips\(/);
