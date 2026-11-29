@@ -41,7 +41,7 @@ const categories=[
 ['film','Filmové efekty','photo-1500534623283-312aade485b7'],
 ['water','Voda a vodopády','photo-1433086966358-54859d0ed716'],
 ['architecture','Architektura','photo-1480714378408-67cf0d13bc1b']
-];
+].filter(([id])=>new Set(['cars','motorbikes','living','christmas','products','homes','fashion','food','technology','sports','construction','travel','farm','forest','mountain','sea','city','space','fantasy','film']).has(id));
 const css=document.createElement('style');
 css.textContent=`
 #qaWelcome{font:14px/1.5 system-ui,Arial,sans-serif;color:#f1f4ff;max-width:1200px;padding:12px 15px 34px;margin:auto;text-align:left}
@@ -126,6 +126,7 @@ for(const [id,name,imgId,kicker] of [
 ]){
  const b=document.createElement('button');b.type='button';b.className='qwPromo';
 
+ const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';img.src=photo(imgId,640);img.onerror=()=>img.remove();b.append(img);
  const small=document.createElement('small');small.textContent=kicker;
  const strong=document.createElement('strong');strong.textContent=name;
  b.append(small,strong);b.onclick=()=>openCategory(id);q('#qwPromos').append(b);
@@ -134,6 +135,7 @@ const grid=q('#qwCategories');
 categories.forEach(([id,name,imgId],i)=>{
  const b=document.createElement('button');b.type='button';b.className='qwCategory';b.dataset.category=id;if(i>=12)b.hidden=true;
 
+ const img=document.createElement('img');img.alt='';img.loading='lazy';img.decoding='async';img.src=photo(imgId,480);img.onerror=()=>img.remove();b.append(img);
  const title=document.createElement('span');title.textContent=name;b.append(title);b.onclick=()=>openCategory(id);grid.append(b);
 });
 let showAll=false;
