@@ -104,11 +104,11 @@ test('a signed-in free user can enter Voice while other studio tools keep their 
   const hint={textContent:''}, navClicks=[], dispatched=[];
   const button=()=>({setAttribute(){}});
   const quBtns={voice:button(),sound:button()};
-  const scene={dataset:{},classList:{remove(){},toggle(){}}};
+  const scene={dataset:{},classList:{contains(){return true},add(){},remove(){},toggle(){}}};
   const ctx={quBtns,wrap:{querySelector:()=>hint},nav:{querySelector:selector=>({click:()=>navClicks.push(selector)})},
     showEditor:()=>{},scene,targets:{},modes:[['voice','','Voice'],['sound','','Sound']],
     window:{QAVoiceAccess:{status:async()=>({allowed:true})},qaCheckEditorAccess:async()=>false,dispatchEvent:e=>dispatched.push(e.detail)},
-    document:{getElementById:()=>({scrollIntoView(){}})},CustomEvent:function(_name,opt){this.detail=opt.detail}};
+    document:{getElementById:id=>id==='qaUnderVideoTools'?null:({scrollIntoView(){}})},CustomEvent:function(_name,opt){this.detail=opt.detail}};
   vm.runInNewContext('let accessRequest=0;'+s.slice(start,finish)+';this.open=open;',ctx);
   await ctx.open('voice');
   assert.deepEqual(dispatched,['voice']);
