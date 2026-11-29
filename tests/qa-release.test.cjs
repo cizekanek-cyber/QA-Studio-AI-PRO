@@ -196,4 +196,9 @@ test('Motion studio includes local 2D arm movement and controls',()=>{
  assert.match(motion,/qmStrength/);
  assert.match(motion,/qmSpeed/);
  assert.match(motion,/qmExport/);
+ assert.match(motion,/id="qmNatural"/);
+ assert.match(motion,/id="qmNaturalValue"/);
+ assert.match(motion,/natural:Number\(q\('qmNatural'\)\.value\)\/100/);
+ assert.match(motion,/qmStrength','qmSpeed','qmNatural'/);
+ assert.match(motion,/s\.strength\*\(1-\.7\*s\.natural\)/);
 });
