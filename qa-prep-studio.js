@@ -206,6 +206,21 @@ const qaIvoryStyle=document.createElement('style');qaIvoryStyle.textContent=`
 @media(min-width:900px){#qaSceneLib .qpWorkspace{max-width:1100px;margin:auto}#qaSceneLib .qpToolNav{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
 `;document.head.append(qaIvoryStyle);
 const qaUnderVideoStyle=document.createElement('style');qaUnderVideoStyle.textContent='#qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important;align-items:stretch!important}#qaPrepStudio .qpStage{order:0!important}#qaPrepStudio .qpToolNav{order:1!important}#qaUnderVideoTools{order:2!important;width:100%!important;position:static!important}#qaInlineLibrary{order:3!important}#qaPrepStudio .qpTimelineFold{order:4!important}#qaPrepStudio .qaProjectActions{order:5!important}';document.head.append(qaUnderVideoStyle);
+const qaSideStyle=document.createElement('style');qaSideStyle.textContent=`
+#qaPrepStudio .qpWorkspace{display:grid!important;grid-template-columns:minmax(42px,64px) minmax(0,1fr) minmax(42px,64px)!important;gap:6px!important;align-items:start!important}
+#qaPrepStudio .qpWorkspace>*{grid-column:1/-1}
+#qaPrepStudio .qpStage{grid-column:2!important;grid-row:2!important;min-width:0!important;padding:4px!important}
+#qaPrepStudio .qpToolNav{display:contents!important}
+#qaPrepStudio .qpToolNav button{grid-row:2!important;min-width:0!important;width:100%!important;min-height:0!important;height:var(--qa-side-height,40px)!important;padding:2px!important;font-size:9px!important;line-height:1!important;overflow:hidden!important;align-self:start!important;grid-column:var(--qa-side-col,1)!important;margin-top:var(--qa-side-top,0px)!important}
+#qaPrepStudio .qpToolNav button::before{font-size:17px!important;margin-bottom:2px!important}
+#qaPrepStudio .qpMobileTitle{grid-row:1!important}
+#qaUnderVideoTools{grid-row:3!important}
+#qaInlineLibrary{grid-row:4!important}
+#qaPrepStudio .qpTimelineFold{grid-row:5!important}
+#qaPrepStudio .qaProjectActions{grid-row:6!important}
+#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-width:100%!important}
+`;document.head.append(qaSideStyle);
+const qaArrangeSides=()=>{const buttons=[...tools.querySelectorAll('button')].filter(b=>!b.hidden);const half=Math.ceil(buttons.length/2);const height=Math.max(32,Math.min(48,Math.floor((stage.offsetHeight||240)/Math.max(1,half))-4));buttons.forEach((b,n)=>{b.style.setProperty('--qa-side-col',n<half?'1':'3');b.style.setProperty('--qa-side-height',height+'px');b.style.setProperty('--qa-side-top',((n%half)*(height+4))+'px')});stage.style.minHeight=(half*(height+4))+'px'};new MutationObserver(qaArrangeSides).observe(tools,{childList:true,subtree:true});if(typeof ResizeObserver==='function')new ResizeObserver(qaArrangeSides).observe(stage);qaArrangeSides();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
