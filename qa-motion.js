@@ -35,7 +35,7 @@ function mount(){
  '<div class="qmGrid"><label><span data-cs="Typ AI pohybu" data-en="AI motion type"></span><select id="qmMode">'+
  '<option value="walk" data-cs="Realistická chůze" data-en="Realistic walking"></option><option value="talk" data-cs="Mluvení a mimika" data-en="Talking and expression"></option><option value="natural" data-cs="Přirozené oživení" data-en="Natural movement"></option><option value="dance" data-cs="Tanec" data-en="Dance"></option><option value="custom" data-cs="Vlastní pohyb" data-en="Custom motion"></option></select></label>'+
  '<label><span data-cs="Pohyb kamery (lokální náhled)" data-en="Camera motion (local preview)"></span><select id="qmCamera"><option value="still" data-cs="Bez pohybu" data-en="Static"></option><option value="in" data-cs="Přiblížení" data-en="Zoom in" selected></option><option value="out" data-cs="Oddálení" data-en="Zoom out"></option><option value="left" data-cs="Posun doleva" data-en="Pan left"></option><option value="right" data-cs="Posun doprava" data-en="Pan right"></option></select></label>'+
- '<label><span data-cs="Délka" data-en="Duration"></span><select id="qmDuration"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="15">15 s</option></select></label>'+
+ '<label>Lokální pohyb objektu / Local object motion<select id="qmObject"><option value="none">—</option><option value="breath">Dýchání / Breathing</option><option value="sway">Kolébání / Sway</option><option value="float">Vznášení / Float</option></select></label><label><span data-cs="Délka" data-en="Duration"></span><select id="qmDuration"><option value="5">5 s</option><option value="10" selected>10 s</option><option value="15">15 s</option></select></label>'+
  '<label><span data-cs="Intenzita" data-en="Intensity"></span><input id="qmStrength" type="range" min="0" max="100" value="60"><output id="qmStrengthValue">60%</output></label>'+
  '<label><span data-cs="Tempo pohybu" data-en="Movement speed"></span><select id="qmSpeed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label></div>'+
  '<label><span data-cs="Vlastní instrukce k pohybu (např. anglicky mluvící kočka)" data-en="Custom motion instructions (e.g. an English-speaking cat)"></span><textarea id="qmInstruction" maxlength="1200"></textarea></label>'+
@@ -49,10 +49,10 @@ function mount(){
  '<p id="qmStatus" class="qmStatus" role="status" aria-live="polite"></p>';
  dock.append(section);
  const q=id=>section.querySelector('#'+id);
- const canvas=q('qmCanvas'),ctx=canvas.getContext('2d',{alpha:false});
+ const canvas=q('qmCanvas'),ctx=canvas.getContext('2d',{alpha:true});
  let photo=null,loading=0,frame=0,recording=false,videoURL=null,downloadURL=null;
  const status=(a,b)=>{q('qmStatus').textContent=t(a,b)};
- function settings(){return {duration:Number(q('qmDuration').value),strength:Number(q('qmStrength').value)/100,speed:Number(q('qmSpeed').value),camera:q('qmCamera').value}}
+ function settings(){return {duration:Number(q('qmDuration').value),strength:Number(q('qmStrength').value)/100,speed:Number(q('qmSpeed').value),camera:q('qmCamera').value,object:q('qmObject').value}}
  function updatePrompt(){
   const s=settings();q('qmStrengthValue').textContent=Math.round(s.strength*100)+'%';
   const camera={still:'static camera',in:'smooth slow push-in',out:'smooth pull-back',left:'slow pan left',right:'slow pan right'}[s.camera];
@@ -60,7 +60,7 @@ function mount(){
   q('qmPrompt').value='Image-to-video. '+presets[q('qmMode').value]+' Preserve the original subject identity, fur/skin, eye color, proportions, lighting and background. No morphing, extra limbs, flickering or abrupt cuts. Target duration: '+s.duration+' seconds (if supported). Motion intensity: '+Math.round(s.strength*100)+'%. Movement pace: '+s.speed+'x. Camera: '+camera+'.'+(extra?' Additional instructions: '+extra:'')+(dialogue?' Dialogue / voice direction: '+dialogue:'');
  }
  function paint(target,c,img,elapsed,s){
-  c.fillStyle='#080c15';c.fillRect(0,0,target.width,target.height);
+  c.clearRect(0,0,target.width,target.height);
   if(!img)return;
   const p=Math.min(1,Math.max(0,elapsed/s.duration*s.speed)),ease=p*p*(3-2*p),amount=.22*s.strength;
   let scale=1,shift=0;
@@ -70,7 +70,7 @@ function mount(){
   const base=Math.min(target.width/img.naturalWidth,target.height/img.naturalHeight);
   const w=img.naturalWidth*base*scale,h=img.naturalHeight*base*scale;
   const x=(target.width-w)/2+Math.max(0,w-target.width)*shift;
-  c.drawImage(img,x,(target.height-h)/2,w,h);
+  const phase=elapsed*s.speed*Math.PI*2;const a=s.strength;const breath=s.object==='breath'?Math.sin(phase*.35)*.025*a:0;const angle=s.object==='sway'?Math.sin(phase*.5)*.045*a:0;const lift=s.object==='float'?Math.sin(phase*.5)*h*.04*a:0;c.save();c.translate(x+w/2,(target.height+h)/2+lift);c.rotate(angle);c.scale(1+breath*.4,1+breath);c.drawImage(img,-w/2,-h,w,h);c.restore();
  }
  function stop(){if(frame)cancelAnimationFrame(frame);frame=0;q('qmStop').disabled=true}
  function drawStill(){paint(canvas,ctx,photo,0,settings())}
@@ -86,7 +86,7 @@ function mount(){
    stop();photo=img;const scale=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(2,Math.floor(img.naturalWidth*scale/2)*2);canvas.height=Math.max(2,Math.floor(img.naturalHeight*scale/2)*2);drawStill();controls();status('Fotografie načtena lokálně.','Photo loaded locally.')};
   img.onerror=()=>{URL.revokeObjectURL(url);if(sequence===loading)status('Fotografii nelze otevřít.','Could not open photo.')};img.src=url;
  };
- for(const id of ['qmMode','qmCamera','qmDuration','qmStrength','qmSpeed','qmInstruction','qmDialogue'])q(id).addEventListener('input',()=>{updatePrompt();if(!recording){stop();drawStill()}});
+ for(const id of ['qmMode','qmCamera','qmObject','qmDuration','qmStrength','qmSpeed','qmInstruction','qmDialogue'])q(id).addEventListener('input',()=>{updatePrompt();if(!recording){stop();drawStill()}});
  q('qmPlay').onclick=play;q('qmStop').onclick=stop;
  q('qmCopy').onclick=async()=>{try{await navigator.clipboard.writeText(q('qmPrompt').value);status('AI zadání zkopírováno.','AI prompt copied.')}catch{q('qmPrompt').focus();q('qmPrompt').select();status('Zadání označeno, zkopíruj jej ručně.','Prompt selected; copy it manually.')}};
  q('qmVideoFile').onchange=()=>{const f=q('qmVideoFile').files[0];if(!f)return;if(!['video/mp4','video/webm'].includes(f.type)){status('Vyber MP4 nebo WebM.','Choose MP4 or WebM.');return}if(videoURL)URL.revokeObjectURL(videoURL);videoURL=URL.createObjectURL(f);window.dispatchEvent(new CustomEvent('qa:motion-import',{detail:{file:f}}));q('qmVideo').src=videoURL;q('qmVideo').hidden=false;status('Video načteno lokálně.','Video imported locally.')};
