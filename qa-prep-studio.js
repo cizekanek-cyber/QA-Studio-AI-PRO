@@ -253,6 +253,14 @@ const finalFrame=document.createElement('style');finalFrame.textContent=`
 #qaPrepStudio .qpTimelineFold>summary{color:#f0ce92!important;padding:8px;cursor:pointer}
 #qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-width:100%;object-fit:contain}
 @media(max-width:700px){#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-height:45vh!important}#qaPrepStudio .qaActualRail button{min-height:48px!important}#qaPrepStudio .qaActualSideRow{gap:5px!important}}
+#qaPrepStudio{background:linear-gradient(180deg,#100d13bb 0%,#100d13f5 360px),url('./assets/branding/hero.webp') center top/100% auto no-repeat,#100d13!important;box-shadow:inset 0 0 0 3px #211721,inset 0 0 0 4px #9c774955!important;padding:clamp(8px,1.5vw,20px)!important}
+#qaPrepStudio .qaActualRail button{background-image:linear-gradient(0deg,#09060de8 0%,#100b1744 65%,#100b1722),var(--qa-art)!important;min-height:76px!important;background-position:center!important;background-size:cover!important;border:1px solid #d4ae68!important}
+#qaPrepStudio .qaActualRail button[aria-pressed=true]{background-image:linear-gradient(0deg,#391050e8,#752ac944),var(--qa-art)!important}
+#qaPrepStudio .qaActualRail button:focus-visible{outline:2px solid #ffe1a0;outline-offset:2px}
+#qaPrepStudio .qaActualSideRow .qpStage{position:relative}
+#qaPrepStudio .qaActualSideRow .qpStage::before{position:absolute;left:12px;z-index:2;pointer-events:none}
+#qaPrepStudio .qaActualSideRow .qpStage::after{position:absolute;right:12px;z-index:2;pointer-events:none}
+@media(max-width:700px){#qaPrepStudio .qaActualRail button{min-height:60px!important}#qaPrepStudio .qaActualSideRow .qpStage{margin:4px 0 8px}}
 `;document.head.append(finalFrame);fold.open=true;
 
 
