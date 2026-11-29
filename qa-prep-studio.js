@@ -189,7 +189,7 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=async()=>{try{const data=plan();data.version=2;data.note='Embedded timeline media; editable scene layers not included.';const snapshot=clips.slice();if(snapshot.reduce((n,c)=>n+c.file.size,0)>60*1024*1024){status('Projekt je příliš velký pro uložení JSON.','Project too large for JSON save.');return}data.clips=await Promise.all(snapshot.map(async c=>{const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(c.file)});return {track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume,source}}));download(new Blob([JSON.stringify(data)],{type:'application/json'}),'qa-project.json');status('Projekt uložen.','Project saved.')}catch{status('Projekt nelze uložit.','Cannot save project.')}};const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a uložení';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);const saveFold=document.createElement('details');saveFold.className='qpTimelineFold';const saveSummary=document.createElement('summary');saveSummary.textContent='Uložení a projekt';saveFold.append(saveSummary);qaApprovedActions.before(saveFold);saveFold.append(qaApprovedActions);const compactStyle=document.createElement('style');compactStyle.textContent='#qaPrepStudio .qpTimelineFold{padding:5px!important;margin:3px 0!important}#qaPrepStudio details>summary{cursor:pointer;padding:5px!important;font-size:13px!important}#qaPrepStudio .qaProjectActions button{min-height:32px!important;padding:5px!important;font-size:12px!important}#qaUnderVideoTools button{padding:6px 8px!important;font-size:13px!important;min-height:34px!important}#qaUnderVideoTools{gap:5px!important}';document.head.append(compactStyle);
 
 const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';
-const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';
+const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';qaLeftRail.classList.add('qaLeftRail');qaRightRail.classList.add('qaRightRail');
 stage.before(qaActualSideRow);qaActualSideRow.append(qaLeftRail,stage,qaRightRail);
 function qaRails(){for(const button of [...tools.querySelectorAll('button')]){if((button.dataset.tool||button.dataset.qaEditorMode)==='living'){button.hidden=true;button.style.display='none';continue;}button.dataset.qaRail='true';button.type='button';button.setAttribute('aria-controls','qaUnderVideoTools');if(!button.hasAttribute('aria-pressed'))button.setAttribute('aria-pressed','false');(qaLeftRail.children.length<=qaRightRail.children.length?qaLeftRail:qaRightRail).append(button)}}
 new MutationObserver(qaRails).observe(tools,{childList:true});qaRails();
@@ -297,13 +297,31 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaActualSideRow .qaActualRail button>*{display:none!important}
 #qaPrepStudio .qaActualSideRow .qaLeftRail,#qaPrepStudio .qaActualSideRow .qaActualRail:first-child{grid-column:1;grid-row:1/4}
 #qaPrepStudio .qaActualSideRow .qpStage{grid-column:2;grid-row:1}
-#qaPrepStudio .qaActualSideRow .qaActualRail:nth-of-type(4){grid-column:3;grid-row:1/4}
-#qaPrepStudio .qaActualSideRow .qaCompactTransport{grid-column:2;grid-row:2;margin:0!important;width:20vw;max-width:20%;min-width:0;justify-self:center;box-sizing:border-box;padding:2px!important;gap:2px!important;flex-wrap:nowrap!important}
+#qaPrepStudio .qaActualSideRow .qaRightRail{grid-column:3;grid-row:1/4}
+#qaPrepStudio .qaActualSideRow .qaCompactTransport{grid-column:2;grid-row:2;margin:0!important;width:20vw;max-width:100%;min-width:0;justify-self:center;box-sizing:border-box;padding:2px!important;gap:2px!important;flex-wrap:nowrap!important}
 #qaPrepStudio .qaActualSideRow>.qaCompactScrub{grid-column:2;grid-row:3;min-width:0}
 #qaPrepStudio .qaTransportIcon::after{content:attr(data-symbol);font-size:18px}
 #qaPrepStudio .qaSelectedToolFold{width:100%;min-width:0;border:1px solid #92734c;border-radius:8px;padding:4px;box-sizing:border-box}
 #qaPrepStudio .qaSelectedToolFold>summary{cursor:pointer;padding:8px;color:#f3d59c}
 #qaPrepStudio .qaSelectedToolFold:not([open])>#qaUnderVideoTools{display:none!important}
+
+#qaPrepStudio .qaActualSideRow{display:grid!important;align-items:start!important}
+#qaPrepStudio .qaActualSideRow .qpStage{border:1px solid #49414a!important;border-radius:10px!important;box-shadow:none!important;background:#0c0c10!important}
+#qaPrepStudio .qaActualSideRow .qpStage::before,#qaPrepStudio .qaActualSideRow .qpStage::after{display:none!important}
+#qaPrepStudio .qaActualRail button[aria-pressed=true]{background:#39303e!important;border-color:#d0ad70!important;box-shadow:none!important}
+#qaPrepStudio .qaDirectImport button{min-height:34px!important;font-size:12px!important;padding:6px!important;box-shadow:none!important;background:#1c1b22!important}
+@media(max-width:700px){
+#qaPrepStudio{padding:4px!important;border:0!important;box-shadow:none!important;background:#101015!important}
+#qaPrepStudio .qpWorkspace{gap:5px!important;padding:0!important}
+#qaPrepStudio .qaActualSideRow{grid-template-columns:32px minmax(0,1fr) 32px!important;gap:4px!important}
+#qaPrepStudio .qaActualRail{gap:4px!important}
+#qaPrepStudio .qaActualSideRow .qaActualRail button{width:32px!important;min-height:32px!important}
+#qaPrepStudio .qaActualSideRow .qpStage canvas,#qaPrepStudio .qaActualSideRow .qpStage video{max-width:100%!important;height:auto!important;object-fit:contain}
+#qaPrepStudio .qaSelectedToolFold{border:0!important;padding:0!important}
+#qaPrepStudio #qaUnderVideoTools{padding:4px!important;box-shadow:none!important;border:0!important}
+#qaPrepStudio #qaUnderVideoTools button{font-size:12px!important;min-height:32px!important;padding:5px 7px!important;box-shadow:none!important}
+#qaPrepStudio #qaUnderVideoTools input,#qaPrepStudio #qaUnderVideoTools select{max-width:100%!important;min-width:0!important;font-size:13px!important}
+}
 `;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
