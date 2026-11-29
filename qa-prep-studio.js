@@ -290,6 +290,30 @@ const qaProjectDB=()=>new Promise((resolve,reject)=>{if(!window.indexedDB){rejec
 async function qaSaveBackground(file){const db=await qaProjectDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').put(file,'background');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 async function qaRestoreBackground(){try{const db=await qaProjectDB();let file;try{file=await new Promise((resolve,reject)=>{const tx=db.transaction('media','readonly');const req=tx.objectStore('media').get('background');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}if(file instanceof Blob&&!qaCurrentBackground)qaSetBackground(file,false);}catch(err){console.warn('QA project restoration unavailable',err);}}
 function qaSetBackground(file,persist=true){if(!file||!file.type.startsWith('image/'))return;qaCurrentBackground=file;if(qaBackgroundUrl)URL.revokeObjectURL(qaBackgroundUrl);qaBackgroundUrl=URL.createObjectURL(file);qaBackground.src=qaBackgroundUrl;qaBackground.hidden=false;qaBrandPlaceholder.hidden=true;qaImportRow.hidden=true;qaReplace.hidden=false;stage.classList.add('qaHasUploadedBackground');if(persist)qaSaveBackground(file).catch(err=>{console.warn('QA background save failed',err);status('Pozadí se nepodařilo trvale uložit.','Could not persist background.');});}
+
+// Shared library assets must enter the visible workspace, not a hidden legacy tab.
+window.addEventListener('qa:insert-template',event=>{
+ const detail=event.detail||{},blob=detail.blob;
+ if(!(blob instanceof Blob)||!blob.type.startsWith('image/'))return;
+ const file=new File([blob],detail.name||'template.png',{type:blob.type});
+ qaSetBackground(file);
+ status('Šablona vložena do editoru.','Template inserted into editor.');
+});
+window.addEventListener('qa:insert-cutout',event=>{
+ const detail=event.detail||{},blob=detail.blob;
+ if(!(blob instanceof Blob)||!blob.type.startsWith('image/'))return;
+ const image=document.createElement('img'),url=URL.createObjectURL(blob);
+ image.src=url;image.alt=detail.name||'PNG objekt';image.draggable=false;
+ image.style.cssText='position:absolute;left:30%;top:20%;width:40%;height:60%;object-fit:contain;z-index:8;touch-action:none;cursor:move;pointer-events:auto';
+ stage.append(image);
+ let pointer=null;
+ image.addEventListener('pointerdown',e=>{pointer={id:e.pointerId,x:e.clientX,y:e.clientY,left:image.offsetLeft,top:image.offsetTop};image.setPointerCapture(e.pointerId);e.preventDefault()});
+ image.addEventListener('pointermove',e=>{if(!pointer||pointer.id!==e.pointerId)return;image.style.left=Math.max(0,Math.min(stage.clientWidth-image.offsetWidth,pointer.left+e.clientX-pointer.x))+'px';image.style.top=Math.max(0,Math.min(stage.clientHeight-image.offsetHeight,pointer.top+e.clientY-pointer.y))+'px'});
+ image.addEventListener('pointerup',()=>{pointer=null});
+ image.addEventListener('pointercancel',()=>{pointer=null});
+ image.addEventListener('dblclick',()=>{image.remove();URL.revokeObjectURL(url)});
+ status('PNG vloženo. Tažením jej přemístíš; dvojklik odstraní.','PNG inserted. Drag to move; double-click to remove.');
+});
 const qaDownloadBackground=document.createElement('button');qaDownloadBackground.type='button';qaDownloadBackground.className='qaReplaceBackground';qaDownloadBackground.textContent='Stáhnout obrázek';qaDownloadBackground.hidden=true;qaDownloadBackground.onclick=()=>{if(!qaCurrentBackground)return;const url=URL.createObjectURL(qaCurrentBackground);const link=document.createElement('a');link.href=url;link.download='QA-Studio-pozadi.'+(qaCurrentBackground.type==='image/png'?'png':qaCurrentBackground.type==='image/webp'?'webp':'jpg');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
 qaReplace.after(qaDownloadBackground);
 const qaOriginalSetBackground=qaSetBackground;
