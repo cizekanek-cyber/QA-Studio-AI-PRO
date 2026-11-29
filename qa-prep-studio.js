@@ -165,7 +165,29 @@ function mount(){
 const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
  let mode='image',image=null,sourceAudio=null,audioContext=null,soundNode=null,soundSeq=0,clips=[],nextId=1,frame=0,running=false,position=0,started=0,visualId=null,voiceList=[];
  const colors={image:'#7c3aed',motion:'#2563eb',voice:'#be185d',sound:'#047857',effects:'#b45309',video:'#0e7490'};
- const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
+ const qaApprovedStyle=document.createElement('style');qaApprovedStyle.textContent=`
+#qaPrepStudio{background:#080808!important;border:0!important;padding:5px!important}
+#qaPrepStudio .qpMobileHero{display:none!important}
+#qaPrepStudio .qpWorkspace{gap:8px!important}
+#qaPrepStudio .qpStage{position:relative;border:1px solid #c79a48!important;border-radius:14px!important;padding:5px!important;box-shadow:0 0 10px #d4a23c25}
+#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{width:100%;max-height:35vh!important;aspect-ratio:16/9;object-fit:contain;border-radius:10px}
+#qaPrepStudio .qpToolNav{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important;position:static!important;background:transparent!important}
+#qaPrepStudio .qpToolNav button{min-width:0;min-height:58px!important;padding:5px 1px!important;font-size:10px!important;line-height:1.15;white-space:normal;border-radius:10px!important;background:radial-gradient(ellipse at top,#a978344d,transparent 65%),#100e0a!important}
+#qaPrepStudio .qpToolNav button[aria-pressed=true]{border-color:#ffe0a0!important;box-shadow:0 0 8px #d9a43e88!important}
+#qaPrepStudio .qpToolNav button::before{display:block;font-size:22px;color:#efc875;margin-bottom:4px;content:'◇'}
+#qaPrepStudio .qpToolNav button[data-tool=image]::before{content:'▧'}
+#qaPrepStudio .qpToolNav button[data-tool=video]::before{content:'▶'}
+#qaPrepStudio .qpToolNav button[data-tool=voice]::before{content:'♩'}
+#qaPrepStudio .qpToolNav button[data-tool=sound]::before{content:'♫'}
+#qaPrepStudio .qpToolNav button[data-tool=motion]::before{content:'✦'}
+#qaPrepStudio .qpToolPanel{border:0!important;padding:5px!important}
+#qaPrepStudio .qaProjectActions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#qaPrepStudio .qaProjectActions button{background:linear-gradient(155deg,#ffdf8b,#b77a24)!important;color:#171006!important;font-weight:700!important}
+#qaInlineLibrary h2{font-size:23px!important;letter-spacing:-.4px}
+#qaInlineLibrary [data-categories] button{border-radius:10px!important;border:1px solid #d5a04c!important;box-shadow:0 0 5px #c38a3633!important}
+`;document.head.append(qaApprovedStyle);
+const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=()=>q('qpSpec').click();const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a export';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);
+const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
  function loadImage(blob){const seq=++imgSeq,url=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(url);if(seq!==imgSeq)return;if(im.naturalWidth*im.naturalHeight>40000000){status('Obrázek je příliš velký.','Image too large.');return}image=im;redraw();status('Obrázek připraven.','Image ready.')};im.onerror=()=>{URL.revokeObjectURL(url);status('Obrázek nelze otevřít.','Cannot open image.')};im.src=url}
