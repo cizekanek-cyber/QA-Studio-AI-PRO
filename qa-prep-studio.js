@@ -285,6 +285,17 @@ function qaPlainRailIcons(){const icons={image:'▧',backgrounds:'▤',objects:'
 qaPlainRailIcons();new MutationObserver(qaPlainRailIcons).observe(tools,{childList:true});window.addEventListener('qa:language',qaPlainRailIcons);
 const imagePanel=q('qpImage'),imageGrid=imagePanel.querySelector('.qpGrid');const miniMenu=document.createElement('div');miniMenu.className='qaMiniMenu';imageGrid.before(miniMenu);for(const [id,cs,en] of [['qpBright','Jas','Brightness'],['qpContrast','Kontrast','Contrast'],['qpSat','Sytost','Saturation'],['qpRotate','Otočení','Rotation'],['qpRatio','Formát','Ratio']]){const control=q(id).closest('label');const d=document.createElement('details');const summary=document.createElement('summary');summary.dataset.cs=cs;summary.dataset.en=en;summary.textContent=cs;d.append(summary,control);miniMenu.append(d);d.addEventListener('toggle',()=>{if(d.open)for(const other of miniMenu.children)if(other!==d)other.open=false;});}imageGrid.remove();
 for(const id of ['qpSound','qpVoice','qpVideo']){const section=q(id);for(const grid of [...section.querySelectorAll('.qpGrid')]){const menu=document.createElement('div');menu.className='qaMiniMenu';grid.before(menu);for(const control of [...grid.children]){const label=control.querySelector('[data-cs]');if(!label) {menu.append(control);continue;}const d=document.createElement('details'),summary=document.createElement('summary');summary.dataset.cs=label.dataset.cs;summary.dataset.en=label.dataset.en;summary.textContent=label.textContent;d.append(summary,control);menu.append(d);d.addEventListener('toggle',()=>{if(d.open)for(const other of menu.querySelectorAll('details'))if(other!==d)other.open=false;});}grid.remove();}}
+// Compact every remaining preparation control into small exclusive tool tabs.
+for(const [sectionId,groupName] of [['qpImage','Obraz'],['qpSound','Zvuk'],['qpVoice','Hlas'],['qpVideo','Video']]){
+ const section=q(sectionId),menu=document.createElement('div');menu.className='qaMicroTools';
+ const children=[...section.children].filter(el=>el.id!=='qpImageCanvas'&&!el.classList.contains('qaMiniMenu'));
+ for(const node of children){if(node.tagName==='H2'||node.tagName==='H3'){node.classList.add('qaMicroHeading');continue;}
+ const d=document.createElement('details');d.className='qaMicroTab';const title=document.createElement('summary');
+ const label=node.querySelector?.('button')?.textContent?.trim()||node.querySelector?.('input[type=file]')?.closest('label')?.textContent?.trim()||node.textContent?.trim()?.slice(0,35)||groupName;
+ title.textContent=node.classList.contains('qpActions')?'Akce / Actions':node.classList.contains('qaMiniMenu')?'Nastavení / Settings':node.tagName==='P'?'Info':label;
+ d.append(title,node);menu.append(d);d.addEventListener('toggle',()=>{if(d.open)for(const other of menu.querySelectorAll(':scope > details'))if(other!==d)other.open=false;});}
+ section.append(menu);
+}
 const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(32px,7vw,40px) minmax(0,1fr) clamp(32px,7vw,40px)!important;gap:3px!important}
 #qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:30px!important;height:auto!important;aspect-ratio:1/1;font-size:8px!important;padding:1px!important;border-radius:7px!important;background:#19171e!important;border:1px solid #685a48!important;box-shadow:none!important;text-shadow:none!important}
@@ -337,6 +348,16 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaMiniMenu summary::before{content:'＋ ';color:#cba76b}
 #qaPrepStudio .qaMiniMenu details[open] summary::before{content:'− '}
 @media(max-width:700px){#qaSceneLib #qaUnderVideoTools img{max-height:96px;object-fit:contain}#qaSceneLib #qaUnderVideoTools .qsl-gallery img{max-height:80px}#qaPrepStudio .qaMiniMenu details{padding:2px 5px}#qaPrepStudio .qaMiniMenu summary{font-size:11px!important}}
+#qaPrepStudio .qaMicroTools{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start;margin:5px 0}
+#qaPrepStudio .qaMicroTab{border:1px solid #49404c;border-radius:7px;background:#18171e;padding:2px 5px;min-width:0;max-width:100%}
+#qaPrepStudio .qaMicroTab>summary{font-size:11px!important;cursor:pointer;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:5px 2px!important;list-style:none}
+#qaPrepStudio .qaMicroTab>summary::-webkit-details-marker{display:none}
+#qaPrepStudio .qaMicroTab[open]{flex:1 0 100%;box-sizing:border-box}
+#qaPrepStudio .qaMicroTab[open]>summary{max-width:none}
+#qaPrepStudio .qaMicroTab .qpActions{display:flex;flex-wrap:wrap;gap:4px}
+#qaPrepStudio .qaMicroTab button{min-height:30px!important;padding:4px 7px!important;font-size:11px!important;box-shadow:none!important}
+#qaPrepStudio .qaMicroHeading{display:none!important}
+#qaPrepStudio #qpImageCanvas{margin:4px 0!important}
 `;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
