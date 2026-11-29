@@ -93,7 +93,7 @@ function mount(){
    stop();photo=img;const scale=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(2,Math.floor(img.naturalWidth*scale/2)*2);canvas.height=Math.max(2,Math.floor(img.naturalHeight*scale/2)*2);drawStill();controls();status('Fotografie načtena lokálně.','Photo loaded locally.')};
   img.onerror=()=>{URL.revokeObjectURL(url);if(sequence===loading)status('Fotografii nelze otevřít.','Could not open photo.')};img.src=url;
  };
- for(const id of ['qmMode','qmCamera','qmObject','qmDuration','qmStrength','qmSpeed','qmInstruction','qmDialogue'])q(id).addEventListener('input',()=>{updatePrompt();if(!recording){stop();drawStill()}});
+ for(const id of ['qmMode','qmCamera','qmObject','qmDuration','qmStrength','qmSpeed','qmNatural','qmInstruction','qmDialogue'])q(id).addEventListener('input',()=>{updatePrompt();if(!recording){stop();drawStill()}});
  q('qmPlay').onclick=play;q('qmStop').onclick=stop;
  q('qmCopy').onclick=async()=>{try{await navigator.clipboard.writeText(q('qmPrompt').value);status('AI zadání zkopírováno.','AI prompt copied.')}catch{q('qmPrompt').focus();q('qmPrompt').select();status('Zadání označeno, zkopíruj jej ručně.','Prompt selected; copy it manually.')}};
  q('qmVideoFile').onchange=()=>{const f=q('qmVideoFile').files[0];if(!f)return;if(!['video/mp4','video/webm'].includes(f.type)){status('Vyber MP4 nebo WebM.','Choose MP4 or WebM.');return}if(videoURL)URL.revokeObjectURL(videoURL);videoURL=URL.createObjectURL(f);window.dispatchEvent(new CustomEvent('qa:motion-import',{detail:{file:f}}));q('qmVideo').src=videoURL;q('qmVideo').hidden=false;status('Video načteno lokálně.','Video imported locally.')};
