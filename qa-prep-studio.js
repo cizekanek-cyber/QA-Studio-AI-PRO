@@ -283,6 +283,7 @@ for(const d of [fold,saveFold,prompt,help]){d.open=false;d.addEventListener('tog
 window.addEventListener('qa:motion-mode',e=>{toolFold.open=e.detail!=='locked';});
 function qaPlainRailIcons(){const icons={image:'▧',backgrounds:'▤',objects:'◇',living:'♧',funny:'☺',motion:'↗',video:'▸',editor:'✎',voice:'♩',sound:'♫'};for(const b of workspace.querySelectorAll('[data-qa-rail]')){const key=b.dataset.tool||b.dataset.qaEditorMode;const label=b.textContent.trim();if(label){b.title=label;b.setAttribute('aria-label',label)}b.dataset.plainIcon=icons[key]||'⋯';}}
 qaPlainRailIcons();new MutationObserver(qaPlainRailIcons).observe(tools,{childList:true});window.addEventListener('qa:language',qaPlainRailIcons);
+const imagePanel=q('qpImage'),imageGrid=imagePanel.querySelector('.qpGrid');const miniMenu=document.createElement('div');miniMenu.className='qaMiniMenu';imageGrid.before(miniMenu);for(const [id,cs,en] of [['qpBright','Jas','Brightness'],['qpContrast','Kontrast','Contrast'],['qpSat','Sytost','Saturation'],['qpRotate','Otočení','Rotation'],['qpRatio','Formát','Ratio']]){const control=q(id).closest('label');const d=document.createElement('details');const summary=document.createElement('summary');summary.dataset.cs=cs;summary.dataset.en=en;summary.textContent=cs;d.append(summary,control);miniMenu.append(d);d.addEventListener('toggle',()=>{if(d.open)for(const other of miniMenu.children)if(other!==d)other.open=false;});}imageGrid.remove();
 const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(32px,7vw,40px) minmax(0,1fr) clamp(32px,7vw,40px)!important;gap:3px!important}
 #qaPrepStudio .qaActualSideRow .qaActualRail button{min-height:30px!important;height:auto!important;aspect-ratio:1/1;font-size:8px!important;padding:1px!important;border-radius:7px!important;background:#19171e!important;border:1px solid #685a48!important;box-shadow:none!important;text-shadow:none!important}
@@ -323,6 +324,12 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio #qaUnderVideoTools input,#qaPrepStudio #qaUnderVideoTools select{max-width:100%!important;min-width:0!important;font-size:13px!important}
 }
 #qaPrepStudio .qpStage #qpImageCanvas{display:block;width:100%;height:auto;max-height:60vh;object-fit:contain}
+#qaPrepStudio .qaMiniMenu{display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start;margin:5px 0}
+#qaPrepStudio .qaMiniMenu details{flex:1 1 54px;min-width:0;border:1px solid #51483b;border-radius:7px;background:#1b1920;padding:3px}
+#qaPrepStudio .qaMiniMenu details[open]{flex-basis:100%}
+#qaPrepStudio .qaMiniMenu summary{font-size:11px!important;padding:5px 2px!important;cursor:pointer;text-align:center}
+#qaPrepStudio .qaMiniMenu label{display:block;padding:5px}
+#qaPrepStudio .qaMiniMenu input,#qaPrepStudio .qaMiniMenu select{width:100%;box-sizing:border-box}
 `;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
