@@ -186,7 +186,7 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 #qaInlineLibrary h2{font-size:23px!important;letter-spacing:-.4px}
 #qaInlineLibrary [data-categories] button{border-radius:10px!important;border:1px solid #d5a04c!important;box-shadow:0 0 5px #c38a3633!important}
 `;document.head.append(qaApprovedStyle);
-const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=()=>q('qpSpec').click();const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a export';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);
+const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=()=>q('qpSpec').click();const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a uložení';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);
 
 const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';
 const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';
