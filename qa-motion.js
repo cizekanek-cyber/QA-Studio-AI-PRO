@@ -93,7 +93,7 @@ function mount(){
  q('qmVideo').onerror=()=>status('Tento prohlížeč neumí přehrát zvolený soubor.','This browser cannot play the selected file.');
  q('qmExport').onclick=async()=>{
   if(!photo||recording)return;stop();recording=true;controls();const s=settings(),img=photo;
-  const out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;const c=out.getContext('2d',{alpha:false});
+  const out=document.createElement('canvas');out.width=canvas.width;out.height=canvas.height;const c=out.getContext('2d',{alpha:true});
   let stream,rec,raf=0,timeout=0;
   try{
    paint(out,c,img,0,s);stream=out.captureStream(30);
