@@ -225,6 +225,25 @@ const artStyle=document.createElement('style');artStyle.textContent=`
 #qaPrepStudio .qaActualRail button[aria-pressed=true]{border-color:#ffe1a0!important;box-shadow:0 0 10px #e9b65d77,inset 0 0 8px #e9b65d44!important}
 #qaPrepStudio #qaUnderVideoTools{background:linear-gradient(145deg,#211a22,#100d12)!important;border:1px solid #92734c!important}
 `;document.head.append(artStyle);
+const approvedStyle=document.createElement('style');approvedStyle.textContent=`
+#qaPrepStudio{background:radial-gradient(ellipse at top,#36203b66,transparent 60%),#100d13!important;border:1px solid #b18b49!important;border-radius:18px!important}
+#qaPrepStudio .qaActualSideRow{grid-template-columns:minmax(120px,19%) minmax(0,1fr) minmax(120px,19%);gap:12px}
+#qaPrepStudio .qaActualRail button{min-height:54px!important;border-radius:11px!important;background-color:#17100e!important;box-shadow:inset 0 0 0 1px #f3c46b33,0 3px 8px #0009!important}
+#qaPrepStudio .qaActualRail button[aria-pressed=true]{background-image:linear-gradient(110deg,#6923b8b8,#27103b88),var(--qa-art)!important;border-color:#f0b6ff!important;box-shadow:0 0 12px #d35bff88,inset 0 0 10px #ad50ff55!important}
+#qaPrepStudio .qaActualSideRow .qpStage{border:2px solid #e2b866!important;box-shadow:0 0 0 3px #332211,0 0 0 4px #d1a052,0 0 18px #e8a74244!important}
+#qaPrepStudio #qaUnderVideoTools{border:1px solid #d6a857!important;border-radius:14px!important;background:linear-gradient(155deg,#241b29,#100c12)!important}
+#qaPrepStudio input[type=range]{accent-color:#b65aef}
+#qaPrepStudio .qpTimelineFold{border:1px solid #b28a4a!important;border-radius:12px!important}
+@media(max-width:700px){
+#qaPrepStudio .qaActualSideRow{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important}
+#qaPrepStudio .qaActualSideRow .qpStage{grid-column:1/-1;grid-row:1;width:100%!important;margin-bottom:6px}
+#qaPrepStudio .qaActualRail{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px!important;grid-row:2}
+#qaPrepStudio .qaActualRail button{min-height:54px!important;font-size:10px!important;padding:5px 2px!important}
+#qaPrepStudio #qaUnderVideoTools{padding:8px!important;overflow-wrap:anywhere}
+#qaPrepStudio #qaUnderVideoTools img{max-width:100%}
+}
+`;document.head.append(approvedStyle);
+
 function qaArtIcons(){const art={image:'hero',backgrounds:'fantasypozadi',objects:'zvirata',living:'postavy',funny:'fantasytvorove',motion:'fantasytvorove',video:'hero',editor:'fantasypozadi',voice:'lide',sound:'hero'};for(const button of workspace.querySelectorAll('[data-qa-rail]')){const k=button.dataset.tool||button.dataset.qaEditorMode;button.style.setProperty('--qa-art',"url('./assets/branding/"+(art[k]||'hero')+".webp')")}}
 new MutationObserver(qaArtIcons).observe(qaLeftRail,{childList:true});new MutationObserver(qaArtIcons).observe(qaRightRail,{childList:true});qaArtIcons();
 function qaPlaceTools(){const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]'))button.setAttribute('aria-pressed',String((button.dataset.tool||button.dataset.qaEditorMode)===selected));for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
