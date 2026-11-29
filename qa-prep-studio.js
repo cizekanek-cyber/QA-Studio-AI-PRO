@@ -211,6 +211,16 @@ const qaOriginalConcept=document.createElement('style');qaOriginalConcept.textCo
 #qaPrepStudio .qpToolNav button:focus-visible{outline:2px solid #e5c37d;outline-offset:2px}
 #qaUnderVideoTools{min-width:0!important}
 `;document.head.append(qaOriginalConcept);
+const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';stage.before(qaActualSideRow);qaActualSideRow.append(qaLeftRail,stage,qaRightRail);const qaRealRails=()=>{const bs=[...tools.querySelectorAll('button')];for(const b of bs){const rail=(qaLeftRail.children.length<=qaRightRail.children.length?qaLeftRail:qaRightRail);rail.append(b);}};new MutationObserver(()=>queueMicrotask(qaRealRails)).observe(tools,{childList:true});setTimeout(qaRealRails,0);const qaRailCSS=document.createElement('style');qaRailCSS.textContent=`
+#qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important}
+#qaPrepStudio .qaActualSideRow{display:grid!important;grid-template-columns:48px minmax(0,1fr) 48px!important;gap:5px!important;order:0!important;width:100%!important}
+#qaPrepStudio .qaActualRail{display:flex!important;flex-direction:column!important;gap:5px!important}
+#qaPrepStudio .qaActualRail button{font-size:9px!important;line-height:1.1!important;padding:4px 2px!important;min-height:40px!important;white-space:normal!important;border:1px solid #b68b45!important;border-radius:8px!important}
+#qaPrepStudio .qaActualSideRow .qpStage{min-height:0!important;min-width:0!important;width:100%!important;box-sizing:border-box!important}
+#qaPrepStudio .qpToolNav{display:none!important}
+#qaPrepStudio #qaUnderVideoTools{order:1!important}
+#qaPrepStudio #qaInlineLibrary{order:2!important}
+`;document.head.append(qaRailCSS);
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
