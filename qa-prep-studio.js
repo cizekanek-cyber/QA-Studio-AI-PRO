@@ -188,39 +188,24 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 `;document.head.append(qaApprovedStyle);
 const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=()=>q('qpSpec').click();const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a export';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);
 
-const qaUnderVideoStyle=document.createElement('style');qaUnderVideoStyle.textContent='#qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important;align-items:stretch!important}#qaPrepStudio .qpStage{order:0!important}#qaPrepStudio .qpToolNav{order:1!important}#qaUnderVideoTools{order:2!important;width:100%!important;position:static!important}#qaInlineLibrary{order:3!important}#qaPrepStudio .qpTimelineFold{order:4!important}#qaPrepStudio .qaProjectActions{order:5!important}';document.head.append(qaUnderVideoStyle);
-const qaSideStyle=document.createElement('style');qaSideStyle.textContent=`
-#qaPrepStudio .qpWorkspace{display:grid!important;grid-template-columns:minmax(42px,64px) minmax(0,1fr) minmax(42px,64px)!important;gap:6px!important;align-items:start!important}
-#qaPrepStudio .qpWorkspace>*{grid-column:1/-1}
-#qaPrepStudio .qpStage{grid-column:2!important;grid-row:2!important;min-width:0!important;padding:4px!important}
-#qaPrepStudio .qpToolNav{display:contents!important}
-#qaPrepStudio .qpToolNav button{grid-row:2!important;min-width:0!important;width:100%!important;min-height:0!important;height:var(--qa-side-height,40px)!important;padding:2px!important;font-size:9px!important;line-height:1!important;overflow:hidden!important;align-self:start!important;grid-column:var(--qa-side-col,1)!important;margin-top:var(--qa-side-top,0px)!important}
-#qaPrepStudio .qpToolNav button::before{font-size:17px!important;margin-bottom:2px!important}
-#qaPrepStudio .qpMobileTitle{grid-row:1!important}
-#qaUnderVideoTools{grid-row:3!important}
-#qaInlineLibrary{grid-row:4!important}
-#qaPrepStudio .qpTimelineFold{grid-row:5!important}
-#qaPrepStudio .qaProjectActions{grid-row:6!important}
-#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-width:100%!important}
-`;document.head.append(qaSideStyle);
-const qaArrangeSides=()=>{const buttons=[...tools.querySelectorAll('button')].filter(b=>!b.hidden);const half=Math.ceil(buttons.length/2);const height=Math.max(32,Math.min(48,Math.floor((stage.offsetHeight||240)/Math.max(1,half))-4));buttons.forEach((b,n)=>{b.style.setProperty('--qa-side-col',n<half?'1':'3');b.style.setProperty('--qa-side-height',height+'px');b.style.setProperty('--qa-side-top',((n%half)*(height+4))+'px')});stage.style.minHeight=(half*(height+4))+'px'};new MutationObserver(qaArrangeSides).observe(tools,{childList:true,subtree:true});if(typeof ResizeObserver==='function')new ResizeObserver(qaArrangeSides).observe(stage);qaArrangeSides();
-const qaOriginalConcept=document.createElement('style');qaOriginalConcept.textContent=`
-#qaPrepStudio .qpStage{border:2px solid #b68b45!important;border-radius:16px!important;box-shadow:0 4px 18px #0005!important}
-#qaPrepStudio .qpToolNav button{border:1px solid #b68b45!important;border-radius:9px!important}
-#qaPrepStudio .qpMobileTitle{order:0!important}
-#qaPrepStudio .qpToolNav button:focus-visible{outline:2px solid #e5c37d;outline-offset:2px}
-#qaUnderVideoTools{min-width:0!important}
-`;document.head.append(qaOriginalConcept);
-const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';stage.before(qaActualSideRow);qaActualSideRow.append(qaLeftRail,stage,qaRightRail);const qaRealRails=()=>{const bs=[...tools.querySelectorAll('button')];for(const b of bs){const rail=(qaLeftRail.children.length<=qaRightRail.children.length?qaLeftRail:qaRightRail);rail.append(b);}};new MutationObserver(()=>queueMicrotask(qaRealRails)).observe(tools,{childList:true});setTimeout(qaRealRails,0);const qaRailCSS=document.createElement('style');qaRailCSS.textContent=`
-#qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important}
-#qaPrepStudio .qaActualSideRow{display:grid!important;grid-template-columns:48px minmax(0,1fr) 48px!important;gap:5px!important;order:0!important;width:100%!important}
-#qaPrepStudio .qaActualRail{display:flex!important;flex-direction:column!important;gap:5px!important}
-#qaPrepStudio .qaActualRail button{font-size:9px!important;line-height:1.1!important;padding:4px 2px!important;min-height:40px!important;white-space:normal!important;border:1px solid #b68b45!important;border-radius:8px!important}
-#qaPrepStudio .qaActualSideRow .qpStage{min-height:0!important;min-width:0!important;width:100%!important;box-sizing:border-box!important}
+const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';
+const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';
+stage.before(qaActualSideRow);qaActualSideRow.append(qaLeftRail,stage,qaRightRail);
+function qaRails(){for(const button of [...tools.querySelectorAll('button')]){button.dataset.qaRail='true';(qaLeftRail.children.length<=qaRightRail.children.length?qaLeftRail:qaRightRail).append(button)}}
+new MutationObserver(qaRails).observe(tools,{childList:true});qaRails();
+const qaRailCSS=document.createElement('style');qaRailCSS.textContent=`
+#qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important;gap:8px!important}
+#qaPrepStudio .qaActualSideRow{display:grid!important;grid-template-columns:clamp(46px,13vw,88px) minmax(0,1fr) clamp(46px,13vw,88px);gap:5px;width:100%;align-items:start}
+#qaPrepStudio .qaActualRail{display:flex;flex-direction:column;gap:5px;min-width:0}
+#qaPrepStudio .qaActualRail button{min-height:44px;padding:5px 2px!important;font-size:clamp(9px,2.5vw,13px);white-space:normal;overflow-wrap:anywhere;line-height:1.2;border:1px solid #b68b45!important;border-radius:9px;background:linear-gradient(150deg,#47321e,#100d09)!important;color:#ffe2a5!important}
+#qaPrepStudio .qaActualRail button[aria-pressed=true]{border-color:#ffe0a0!important;box-shadow:0 0 8px #d9a43e88!important}
+#qaPrepStudio .qaActualSideRow .qpStage{min-width:0;width:100%;box-sizing:border-box}
 #qaPrepStudio .qpToolNav{display:none!important}
-#qaPrepStudio #qaUnderVideoTools{order:1!important}
-#qaPrepStudio #qaInlineLibrary{order:2!important}
+#qaPrepStudio #qaUnderVideoTools{width:100%;box-sizing:border-box;min-width:0;position:static!important}
+#qaUnderVideoTools [hidden]{display:none!important}
 `;document.head.append(qaRailCSS);
+function qaPlaceTools(){const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]'))button.setAttribute('aria-pressed',String((button.dataset.tool||button.dataset.qaEditorMode)===selected));for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
+new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
@@ -301,7 +286,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  function plan(){return {version:1,mode,prompt:q('qpPrompt').value,voice:{text:q('qpSpeech').value,style:q('qpEmotion').value,rate:Number(q('qpRate').value),pitch:Number(q('qpPitch').value),recordingEffects:voiceSettings()},clips:clips.map(({track,name,start,len,offset,volume})=>({track,name,start,len,offset,volume})),note:'Preparation only; source files not included; no AI generation or billing.'}}
  q('qpSpec').onclick=()=>download(new Blob([JSON.stringify(plan(),null,2)],{type:'application/json'}),'qa-project-plan.json');
  q('qpCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(plan(),null,2));status('Zadání zkopírováno.','Instructions copied.')}catch{status('Kopírování není dostupné, ulož JSON.','Clipboard unavailable; save JSON.')}};
- function translate(){for(const el of root.querySelectorAll('[data-cs][data-en]'))el.textContent=t(el.dataset.cs,el.dataset.en);voiceTiles();if(voiceAllowance)showVoiceAllowance(voiceAllowance);for(const b of tools.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tool===mode));render()}
+ function translate(){for(const el of root.querySelectorAll('[data-cs][data-en]'))el.textContent=t(el.dataset.cs,el.dataset.en);voiceTiles();if(voiceAllowance)showVoiceAllowance(voiceAllowance);qaPlaceTools();render()}
  window.addEventListener('qa:language',translate);
  window.addEventListener('qa:motion-mode',e=>{finishRecording();stop();stopSound();cancelVoice();if(['image','sound','voice','video'].includes(e.detail)){mode=e.detail;root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=k.toLowerCase()!==mode;translate();if(mode==='voice')void refreshVoiceAllowance();}else if(e.detail==='locked'){root.hidden=true}else{root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=true;translate()}});
  window.addEventListener('pagehide',()=>{finishRecording(true);stop();stopSound();cancelVoice()});
