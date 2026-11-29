@@ -243,11 +243,23 @@ const approvedStyle=document.createElement('style');approvedStyle.textContent=`
 #qaPrepStudio #qaUnderVideoTools img{max-width:100%}
 }
 `;document.head.append(approvedStyle);
+const finalFrame=document.createElement('style');finalFrame.textContent=`
+#qaPrepStudio .qaActualSideRow .qpStage{overflow:visible!important}
+#qaPrepStudio .qaActualSideRow .qpStage::before,#qaPrepStudio .qaActualSideRow .qpStage::after{content:'◆';color:#ffdb91;text-shadow:0 0 7px #ffb84a;top:-9px}
+#qaPrepStudio .qaActualRail button{background-color:#21150e!important;border-color:#bd9458!important;min-width:0}
+#qaPrepStudio .qaActualRail button:active{filter:brightness(1.18)}
+#qaPrepStudio #qaUnderVideoTools{scroll-margin-top:12px}
+#qaPrepStudio #qaUnderVideoTools [hidden]{display:none!important}
+#qaPrepStudio .qpTimelineFold>summary{color:#f0ce92!important;padding:8px;cursor:pointer}
+#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-width:100%;object-fit:contain}
+@media(max-width:700px){#qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-height:45vh!important}#qaPrepStudio .qaActualRail button{min-height:48px!important}#qaPrepStudio .qaActualSideRow{gap:5px!important}}
+`;document.head.append(finalFrame);fold.open=true;
+
 
 function qaArtIcons(){const art={image:'hero',backgrounds:'fantasypozadi',objects:'zvirata',living:'postavy',funny:'fantasytvorove',motion:'fantasytvorove',video:'hero',editor:'fantasypozadi',voice:'lide',sound:'hero'};for(const button of workspace.querySelectorAll('[data-qa-rail]')){const k=button.dataset.tool||button.dataset.qaEditorMode;button.style.setProperty('--qa-art',"url('./assets/branding/"+(art[k]||'hero')+".webp')")}}
 new MutationObserver(qaArtIcons).observe(qaLeftRail,{childList:true});new MutationObserver(qaArtIcons).observe(qaRightRail,{childList:true});qaArtIcons();
 function qaPlaceTools(){const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]'))button.setAttribute('aria-pressed',String((button.dataset.tool||button.dataset.qaEditorMode)===selected));for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
-new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
+new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
  function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
