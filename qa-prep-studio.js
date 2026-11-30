@@ -126,9 +126,9 @@ function mount(){
  for(const section of ['qpVoice','qpVideo'])for(const p of q(section).querySelectorAll('p[data-cs][data-en]'))help.append(p);
  const presetLabel=q('qpVoicePreset').parentElement;presetLabel.hidden=true;
  const voiceComposer=document.createElement('div');voiceComposer.className='qpVoiceComposer';
- const voiceComposerHeading=document.createElement('strong');voiceComposerHeading.textContent='Text · překlad · hlas / Text · translation · voice';
+ const voiceComposerHeading=document.createElement('strong');voiceComposerHeading.textContent='Text · hlas · nahrávka / Text · voice · recording';
  const voiceComposerRow=document.createElement('div');voiceComposerRow.className='qpVoiceComposerRow';
- const speechInput=q('qpSpeech');speechInput.rows=1;speechInput.placeholder='Napiš text pro překlad nebo dabing / Enter text for translation or voice';
+ const speechInput=q('qpSpeech');speechInput.rows=1;speechInput.placeholder='Napiš text pro dabing / Enter voiceover text';
  speechInput.style.cssText='width:100%;min-height:42px;height:42px;resize:vertical;box-sizing:border-box';
  const voiceControls=document.createElement('details');voiceControls.className='qpVoiceAdvanced';
  const voiceControlsSummary=document.createElement('summary');voiceControlsSummary.textContent='Další nastavení hlasu / Voice settings';
