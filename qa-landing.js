@@ -97,6 +97,29 @@ const conversionLanguages={"en":["Create Free Account","See PRO / VIP Plans","Jo
 const originalEditor=document.getElementById('qaSceneLib');
 if(originalEditor){
  originalEditor.classList.add('qaEmbeddedHomeEditor');heroGroup.after(originalEditor);
+ // On the homepage the actual player is the first element directly below the banner.
+ const prioritizeHomePlayer=()=>{
+  const drawer=originalEditor.querySelector('#qaUnifiedDrawer');
+  if(drawer&&drawer.parentElement===originalEditor&&originalEditor.firstElementChild!==drawer)originalEditor.prepend(drawer);
+  const player=originalEditor.querySelector('#qaPrepStudio');
+  if(player&&drawer&&player.parentElement===drawer&&drawer.firstElementChild!==player)drawer.prepend(player);
+ };
+ prioritizeHomePlayer();
+ const homePlayerObserver=new MutationObserver(prioritizeHomePlayer);
+ homePlayerObserver.observe(originalEditor,{childList:true,subtree:false});
+ const homePlayerStyle=document.createElement('style');homePlayerStyle.textContent=`
+ @media(max-width:700px){
+ #qaWelcome .qaEmbeddedHomeEditor{display:flex!important;flex-direction:column!important;gap:6px!important}
+ #qaWelcome .qaEmbeddedHomeEditor>#qaUnifiedDrawer{order:-10!important;width:100%!important;margin:0!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio{width:100%!important;max-width:100%!important;margin:0!important;padding:4px!important;box-sizing:border-box!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaMediaMode{order:0!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaActualSideRow{order:1!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaPlaybackBar{order:2!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaTopTools{order:3!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>#qaUnderVideoTools{order:5!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpStage{min-height:0!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpStage canvas{width:100%!important;height:auto!important;aspect-ratio:16/9!important;max-height:none!important}
+ }`;document.head.append(homePlayerStyle);
  // Compact background category shortcut sits directly above the video editor.
  const bgShortcut=document.createElement('div');bgShortcut.className='qaAboveVideoBackgrounds';
  const bgLabel=document.createElement('span');bgLabel.textContent=language==='cs'?'Pozadí':'Backgrounds';
