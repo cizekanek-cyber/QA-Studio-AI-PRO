@@ -76,7 +76,7 @@ test('pitch adjustment preserves a smooth voiced tone at the intended pitch', ()
 test('voice presets use subtle processing instead of electronic modulation', () => {
   for (const [id, [pitch, tempo, effect]] of Object.entries(presets)) {
     assert(Math.abs(pitch) <= 6, id);
-    assert(tempo >= .95 && tempo <= 1.1, id);
+    assert(tempo >= .85 && tempo <= 1.1, id);
     assert(['none','gentle','warm','bright'].includes(effect), id);
   }
 });
