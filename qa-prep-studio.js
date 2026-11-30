@@ -313,6 +313,21 @@ const finalFrame=document.createElement('style');finalFrame.textContent=`
 #qaPrepStudio .qaActualSideRow .qpStage::after{position:absolute;right:12px;z-index:2;pointer-events:none}
 @media(max-width:700px){#qaPrepStudio .qaActualRail button{min-height:60px!important}#qaPrepStudio .qaActualSideRow .qpStage{margin:4px 0 8px}}
 `;document.head.append(finalFrame);fold.open=true;
+ // Last mobile override: older rail styles were appended after the first layout fix.
+ const qaMobileFinal=document.createElement('style');qaMobileFinal.textContent=`
+ @media(max-width:700px){
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;align-items:stretch!important;gap:6px!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qaActualRail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;width:100%!important;max-width:100%!important;overflow-x:auto!important;gap:5px!important;min-height:44px!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qaLeftRail{order:0!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qaRightRail{order:1!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage{order:2!important;width:100%!important;max-width:100%!important;margin:0!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qaActualRail>button{flex:0 0 52px!important;min-height:44px!important;height:44px!important;padding:4px!important;background-size:cover!important}
+ #qaPrepStudio .qpWorkspace>.qaPlaybackBar{display:flex!important;flex-direction:column!important;align-items:center!important;width:100%!important;gap:5px!important}
+ #qaPrepStudio .qpWorkspace>.qaPlaybackBar>.qpActions{display:flex!important;justify-content:center!important;gap:8px!important;margin:0!important}
+ #qaPrepStudio .qpWorkspace>.qaPlaybackBar>label{display:flex!important;flex-direction:column!important;width:100%!important;margin:0!important}
+ #qaPrepStudio .qpWorkspace>.qaPlaybackBar input[type=range]{width:100%!important}
+ #qaPrepStudio .qpMobileTitle{display:none!important}
+ }`;document.head.append(qaMobileFinal);
 
 
 function qaArtIcons(){const art={image:'hero',backgrounds:'fantasypozadi',objects:'zvirata',living:'postavy',funny:'fantasytvorove',motion:'fantasytvorove',video:'hero',editor:'fantasypozadi',voice:'lide',sound:'hero'};for(const button of workspace.querySelectorAll('[data-qa-rail]')){const k=button.dataset.tool||button.dataset.qaEditorMode;button.style.setProperty('--qa-art',"url('./assets/branding/"+(art[k]||'hero')+".webp')")}}
