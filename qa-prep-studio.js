@@ -327,7 +327,15 @@ const finalFrame=document.createElement('style');finalFrame.textContent=`
  #qaPrepStudio .qpWorkspace>.qaPlaybackBar>label{display:flex!important;flex-direction:column!important;width:100%!important;margin:0!important}
  #qaPrepStudio .qpWorkspace>.qaPlaybackBar input[type=range]{width:100%!important}
  #qaPrepStudio .qpMobileTitle{display:none!important}
- }`;document.head.append(qaMobileFinal);
+ }
+ #qaPrepStudio{width:calc(100vw - 12px)!important;max-width:none!important;margin-left:calc(50% - 50vw + 6px)!important;margin-right:0!important;padding:6px!important;box-sizing:border-box!important;overflow-x:clip!important}
+ #qaPrepStudio .qpWorkspace{width:100%!important;max-width:none!important;min-width:0!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow{width:100%!important;max-width:none!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage{width:100%!important;max-width:none!important;padding:2px!important;box-sizing:border-box!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage canvas,#qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage video,#qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage #qslCanvas{display:block;max-width:100%!important;width:100%!important;max-height:62vh!important;aspect-ratio:16/9!important;object-fit:contain!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage #qslCanvas{height:auto!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qaActualRail{padding:0 2px!important;box-sizing:border-box!important}
+`;document.head.append(qaMobileFinal);
 
 
 function qaArtIcons(){const art={image:'hero',backgrounds:'fantasypozadi',objects:'zvirata',living:'postavy',funny:'fantasytvorove',motion:'fantasytvorove',video:'hero',editor:'fantasypozadi',voice:'lide',sound:'hero'};for(const button of workspace.querySelectorAll('[data-qa-rail]')){const k=button.dataset.tool||button.dataset.qaEditorMode;button.style.setProperty('--qa-art',"url('./assets/branding/"+(art[k]||'hero')+".webp')")}}
