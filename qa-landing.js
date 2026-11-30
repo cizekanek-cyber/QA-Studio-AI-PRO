@@ -102,7 +102,7 @@ if(originalEditor){
  const bgLabel=document.createElement('span');bgLabel.textContent=language==='cs'?'Pozadí':'Backgrounds';
  const bgOpen=document.createElement('button');bgOpen.type='button';bgOpen.textContent=language==='cs'?'Vybrat pozadí ▾':'Choose background ▾';
  bgOpen.onclick=()=>{document.querySelector('.nav button[data-tab="qaWelcome"]')?.click();window.qaOpenEditorMode?.('backgrounds');};
- bgShortcut.append(bgLabel,bgOpen);originalEditor.before(bgShortcut);
+ bgShortcut.append(bgLabel,bgOpen);originalEditor.after(bgShortcut);
  originalEditor.classList.add('active');originalEditor.hidden=false;
  // The home screen owns the editor; selecting the legacy editor tab must not hide home.
  const legacyEditorButton=document.querySelector('.nav button[data-tab="qaSceneLib"]');
