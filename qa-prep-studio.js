@@ -233,13 +233,24 @@ qaActualSideRow.before(qaTopTools);
 qaTopTools.append(qaLeftRail,qaRightRail);
 
  // Preview first: photo/video workspace immediately under the homepage banner.
- const qaMediaMode=document.createElement('div');qaMediaMode.className='qaMediaMode';
- for(const [mode,label] of [['image','▧ Foto'],['video','▶ Video']]){
+ const qaMediaMode=document.createElement('div');qaMediaMode.className='qaMediaMode qaUnifiedModeBar';
+ const qaModeOptions=[
+ ['image','▧ Foto'],['video','▶ Video'],['voice','🎙 Hlas'],['sound','♫ Zvuk'],
+ ['backgrounds','▧ Pozadí'],['objects','♙ Objekty'],['motion','✧ Pohyb'],
+ ['living','♧ Postavy'],['editor','▤ Vrstvy'],['funny','✦ Efekty']
+ ];
+ for(const [mode,label] of qaModeOptions){
   const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.mediaMode=mode;
   button.setAttribute('aria-pressed',String(mode==='image'));
-  button.onclick=()=>{for(const b of qaMediaMode.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));window.qaOpenEditorMode?.(mode);};
+  button.onclick=()=>{
+   // Keep the user in the same editor; existing access checks remain in force.
+   if(typeof window.qaOpenEditorMode==='function')window.qaOpenEditorMode(mode);
+   else window.dispatchEvent(new CustomEvent('qa:motion-mode',{detail:mode}));
+  };
   qaMediaMode.append(button);
  }
+ const qaSyncModeButtons=mode=>{for(const button of qaMediaMode.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.mediaMode===mode));};
+ window.addEventListener('qa:motion-mode',event=>{if(qaModeOptions.some(([mode])=>mode===event.detail))qaSyncModeButtons(event.detail)});
  qaActualSideRow.before(qaMediaMode);
  qaActualSideRow.after(qaTopTools);
  qaTopTools.after(qaPlaybackBar);
@@ -485,6 +496,15 @@ const qaCompactSettingsStyle=document.createElement('style');qaCompactSettingsSt
 }
 `;document.head.append(qaCompactSettingsStyle);
 const qaTriangleLogoStyle=document.createElement('style');qaTriangleLogoStyle.textContent='#qaPrepStudio .qaBrandPlaceholder .qaBrandMark{border:0!important;border-radius:0!important;box-shadow:none!important;width:clamp(54px,13vw,100px)!important;height:clamp(54px,13vw,100px)!important;display:grid!important;place-items:center!important}#qaPrepStudio .qaBrandPlaceholder .qaBrandMark svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 10px #d5a75055)}';document.head.append(qaTriangleLogoStyle);
+const qaUnifiedModeStyle=document.createElement('style');qaUnifiedModeStyle.textContent=`
+@media(max-width:700px){
+ #qaPrepStudio .qpWorkspace>.qaUnifiedModeBar{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important;align-items:stretch!important}
+ #qaPrepStudio .qpWorkspace>.qaUnifiedModeBar>button{width:100%!important;min-width:0!important;min-height:34px!important;padding:4px 2px!important;font-size:10px!important;line-height:1.15!important;border-radius:6px!important}
+ #qaPrepStudio .qpWorkspace>.qaUnifiedModeBar>button[aria-pressed=true]{background:linear-gradient(145deg,#9b6fc1,#573478)!important;border-color:#f0c983!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaActualSideRow{width:100%!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaPlaybackBar{width:100%!important}
+}
+`;document.head.append(qaUnifiedModeStyle);
 function qaArtIcons(){const art={image:'hero',backgrounds:'fantasypozadi',objects:'zvirata',living:'postavy',funny:'fantasytvorove',motion:'fantasytvorove',video:'hero',editor:'fantasypozadi',voice:'lide',sound:'hero'};for(const button of workspace.querySelectorAll('[data-qa-rail]')){const k=button.dataset.tool||button.dataset.qaEditorMode;button.style.setProperty('--qa-art',"url('./assets/branding/"+(art[k]||'hero')+".webp')")}}
 new MutationObserver(qaArtIcons).observe(qaLeftRail,{childList:true});new MutationObserver(qaArtIcons).observe(qaRightRail,{childList:true});qaArtIcons();
 function qaPlaceTools(){const sceneCanvas=document.getElementById('qslCanvas');const mode=document.getElementById('qaSceneLib')?.dataset.qaEditorMode;const sceneMode=['editor','backgrounds','objects','living','funny'].includes(mode);if(sceneCanvas){if(!sceneCanvas.qaOriginalSlot){const slot=document.createComment('Original scene canvas position');sceneCanvas.before(slot);sceneCanvas.qaOriginalSlot=slot;}if(sceneMode){if(sceneCanvas.parentElement!==stage)stage.insertBefore(sceneCanvas,previewNode);if(!stage.qaSceneVisibility){stage.qaSceneVisibility=[previewNode.style.display,videoNode.style.display];}previewNode.style.display='none';videoNode.style.display='none';}else{if(sceneCanvas.parentElement===stage)sceneCanvas.qaOriginalSlot.after(sceneCanvas);if(stage.qaSceneVisibility){[previewNode.style.display,videoNode.style.display]=stage.qaSceneVisibility;delete stage.qaSceneVisibility;}}}for(const control of [q('qpStatus'),help,prompt,saveFold,fold]){if(control&&control.parentElement!==panel)panel.prepend(control)}const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]')){const key=button.dataset.tool||button.dataset.qaEditorMode;if(key)button.setAttribute('aria-pressed',String(key===selected));}for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
