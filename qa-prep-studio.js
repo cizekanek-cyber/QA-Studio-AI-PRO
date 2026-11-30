@@ -226,6 +226,13 @@ new MutationObserver(qaRails).observe(tools,{childList:true});qaRails();
  const playActions=q('qpPlay').parentElement,seekControl=q('qpSeek').parentElement;
  qaPlaybackBar.append(playActions,seekControl);
  qaActualSideRow.after(qaPlaybackBar);
+
+// Keep both tool groups together above the preview, with playback below it.
+const qaTopTools=document.createElement('div');qaTopTools.className='qaTopTools';
+qaActualSideRow.before(qaTopTools);
+qaTopTools.append(qaLeftRail,qaRightRail);
+qaActualSideRow.after(qaPlaybackBar);
+
  const qaMobileToolLayout=document.createElement('style');qaMobileToolLayout.textContent=`
  @media(max-width:700px){
  #qaPrepStudio .qpMobileTitle{display:none!important}
@@ -314,6 +321,20 @@ const finalFrame=document.createElement('style');finalFrame.textContent=`
 @media(max-width:700px){#qaPrepStudio .qaActualRail button{min-height:60px!important}#qaPrepStudio .qaActualSideRow .qpStage{margin:4px 0 8px}}
 `;document.head.append(finalFrame);fold.open=true;
  // Last mobile override: older rail styles were appended after the first layout fix.
+ const qaLayoutPlacement=document.createElement('style');qaLayoutPlacement.textContent=`
+@media(max-width:700px){
+ #qaPrepStudio .qpWorkspace>.qaTopTools{display:flex!important;flex-wrap:wrap!important;gap:5px!important;width:100%!important;order:0!important}
+ #qaPrepStudio .qpWorkspace>.qaTopTools>.qaActualRail{display:contents!important}
+ #qaPrepStudio .qpWorkspace>.qaTopTools button{flex:1 0 52px!important;max-width:90px!important;min-height:44px!important;height:44px!important;padding:4px!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow{order:1!important;display:block!important;width:100%!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage{display:block!important;width:100%!important}
+ #qaPrepStudio .qpWorkspace>.qaPlaybackBar{order:2!important;display:flex!important;flex-direction:column!important;width:100%!important}
+ #qaPrepStudio .qpWorkspace>.qaDirectImport{order:3!important}
+ #qaPrepStudio .qpWorkspace>#qaUnderVideoTools{order:4!important}
+ #qaPrepStudio .qpWorkspace>.qpTimelineFold{order:5!important}
+ #qaPrepStudio .qpWorkspace>.qpMobileTitle{display:none!important}
+ #qaPrepStudio .qpStage>.qpActions,#qaPrepStudio .qpStage>label:has(#qpSeek){display:none!important}
+}`;document.head.append(qaLayoutPlacement);
  const qaMobileFinal=document.createElement('style');qaMobileFinal.textContent=`
  @media(max-width:700px){
  #qaPrepStudio .qpWorkspace>.qaActualSideRow{display:flex!important;flex-direction:column!important;grid-template-columns:none!important;align-items:stretch!important;gap:6px!important}
