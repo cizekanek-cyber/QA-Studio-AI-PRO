@@ -231,6 +231,19 @@ new MutationObserver(qaRails).observe(tools,{childList:true});qaRails();
 const qaTopTools=document.createElement('div');qaTopTools.className='qaTopTools';
 qaActualSideRow.before(qaTopTools);
 qaTopTools.append(qaLeftRail,qaRightRail);
+
+ // Preview first: photo/video workspace immediately under the homepage banner.
+ const qaMediaMode=document.createElement('div');qaMediaMode.className='qaMediaMode';
+ for(const [mode,label] of [['image','▧ Foto'],['video','▶ Video']]){
+  const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.mediaMode=mode;
+  button.setAttribute('aria-pressed',String(mode==='image'));
+  button.onclick=()=>{for(const b of qaMediaMode.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));window.qaOpenEditorMode?.(mode);};
+  qaMediaMode.append(button);
+ }
+ qaActualSideRow.before(qaMediaMode);
+ qaActualSideRow.after(qaTopTools);
+ qaTopTools.after(qaPlaybackBar);
+
 qaActualSideRow.after(qaPlaybackBar);
 
  const qaMobileToolLayout=document.createElement('style');qaMobileToolLayout.textContent=`
@@ -415,6 +428,22 @@ const qaUniformPurpleTabs=document.createElement('style');qaUniformPurpleTabs.te
  #qaPrepStudio .qpWorkspace :is(button,summary){-webkit-tap-highlight-color:transparent}
 }
 `;document.head.append(qaUniformPurpleTabs);
+const qaPreviewFirstStyle=document.createElement('style');qaPreviewFirstStyle.textContent=`
+@media(max-width:700px){
+ #qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important;gap:5px!important}
+ #qaPrepStudio .qpWorkspace>.qaMediaMode{order:0!important;display:flex!important;gap:5px!important;width:100%!important}
+ #qaPrepStudio .qaMediaMode button{flex:1!important;min-height:32px!important;padding:4px 8px!important;border-radius:6px!important;background:linear-gradient(145deg,#704b91,#281b3e)!important;color:#f9e3bc!important;border:1px solid #c8a46d!important;font-size:11px!important}
+ #qaPrepStudio .qaMediaMode button[aria-pressed=true]{background:linear-gradient(145deg,#9b6fc1,#573478)!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow{order:1!important;width:100%!important;display:block!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ #qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage #qpPreview,#qaPrepStudio .qpWorkspace>.qaActualSideRow>.qpStage #qpPlayer{width:100%!important;height:auto!important;aspect-ratio:16/9!important;max-height:none!important;object-fit:contain!important}
+ #qaPrepStudio .qpWorkspace>.qaPlaybackBar{order:2!important}
+ #qaPrepStudio .qpWorkspace>.qaTopTools{order:3!important}
+ #qaPrepStudio .qpWorkspace>.qaDirectImport{order:4!important}
+ #qaPrepStudio .qpWorkspace>#qaUnderVideoTools{order:5!important}
+ #qaPrepStudio .qpWorkspace>.qpTimelineFold{order:6!important}
+}
+`;document.head.append(qaPreviewFirstStyle);
 const qaTinyControls=document.createElement('style');qaTinyControls.textContent=`
 @media(max-width:700px){
  #qaPrepStudio .qpWorkspace>.qaTopTools{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:3px!important;padding:0!important}
