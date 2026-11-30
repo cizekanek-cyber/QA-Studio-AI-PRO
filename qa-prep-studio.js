@@ -219,6 +219,31 @@ const qaLeftRail=document.createElement('div'),qaRightRail=document.createElemen
 stage.before(qaActualSideRow);qaActualSideRow.append(qaLeftRail,stage,qaRightRail);
 function qaRails(){for(const button of [...tools.querySelectorAll('button')]){if((button.dataset.tool||button.dataset.qaEditorMode)==='living'){button.hidden=true;button.style.display='none';continue;}button.dataset.qaRail='true';button.type='button';button.setAttribute('aria-controls','qaUnderVideoTools');if(!button.hasAttribute('aria-pressed'))button.setAttribute('aria-pressed','false');(qaLeftRail.children.length<=qaRightRail.children.length?qaLeftRail:qaRightRail).append(button)}}
 new MutationObserver(qaRails).observe(tools,{childList:true});qaRails();
+
+ // Compact mobile layout: tool tabs above the canvas, playback and timeline below.
+ heading.remove();
+ const qaPlaybackBar=document.createElement('div');qaPlaybackBar.className='qaPlaybackBar';
+ const playActions=q('qpPlay').parentElement,seekControl=q('qpSeek').parentElement;
+ qaPlaybackBar.append(playActions,seekControl);
+ qaActualSideRow.after(qaPlaybackBar);
+ const qaMobileToolLayout=document.createElement('style');qaMobileToolLayout.textContent=`
+ @media(max-width:700px){
+ #qaPrepStudio .qpMobileTitle{display:none!important}
+ #qaPrepStudio .qaActualSideRow{display:flex!important;flex-direction:column!important;gap:6px!important}
+ #qaPrepStudio .qaActualSideRow .qaActualRail{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;width:100%!important;gap:5px!important;overflow-x:auto!important;scrollbar-width:thin}
+ #qaPrepStudio .qaActualSideRow .qaActualRail button{flex:0 0 52px!important;min-height:44px!important;height:44px!important;padding:4px!important;font-size:12px!important;background-size:cover!important}
+ #qaPrepStudio .qaActualSideRow .qpStage{order:3!important;width:100%!important;margin:0!important}
+ #qaPrepStudio .qaActualSideRow .qaLeftRail{order:1!important}
+ #qaPrepStudio .qaActualSideRow .qaRightRail{order:2!important}
+ #qaPrepStudio .qaPlaybackBar{display:flex!important;flex-direction:column!important;align-items:center!important;gap:4px!important;padding:2px 6px!important}
+ #qaPrepStudio .qaPlaybackBar .qpActions{display:flex!important;justify-content:center!important;gap:8px!important;margin:0!important}
+ #qaPrepStudio .qaPlaybackBar label{width:100%!important;display:flex!important;flex-direction:column!important;gap:4px!important;margin:0!important}
+ #qaPrepStudio .qaPlaybackBar input[type=range]{width:100%!important;margin:0!important}
+ #qaPrepStudio .qpStage{padding:4px!important}
+ #qaPrepStudio .qpStage canvas,#qaPrepStudio .qpStage video{max-height:42vh!important;width:100%!important}
+ }
+ `;document.head.append(qaMobileToolLayout);
+
 const qaRailCSS=document.createElement('style');qaRailCSS.textContent=`
 #qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important;gap:8px!important}
 #qaPrepStudio .qaActualSideRow{display:grid!important;grid-template-columns:clamp(46px,13vw,88px) minmax(0,1fr) clamp(46px,13vw,88px);gap:5px;width:100%;align-items:start}
