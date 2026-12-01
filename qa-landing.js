@@ -160,6 +160,16 @@ coll.classList.add('qaCompactLibraryBelowBanner');
   const brand=document.querySelector('.nav');if(brand&&!brand.querySelector('#qaTopBrand')){const logo=document.createElement('button');logo.id='qaTopBrand';logo.type='button';logo.innerHTML=logoMark+'<span>QA Studio <em>AI PRO</em><small>AI CREATIVE STUDIO</small></span>';logo.onclick=()=>go('home');brand.prepend(logo);const menu=document.createElement('button');menu.type='button';menu.id='qaMobileMenu';menu.textContent='☰';menu.setAttribute('aria-label','Menu');menu.setAttribute('aria-expanded','false');menu.onclick=()=>{const expanded=brand.classList.toggle('qaMenuExpanded');menu.setAttribute('aria-expanded',String(expanded))};brand.prepend(menu);brand.addEventListener('click',e=>{if(e.target.closest('button')&&e.target.closest('button')!==menu){brand.classList.remove('qaMenuExpanded');menu.setAttribute('aria-expanded','false')}})}
  }
  const singlePageStyle=document.createElement('style');singlePageStyle.id='qaSinglePageStyle';singlePageStyle.textContent=`
+ #qaWelcome .qaSinglePageCenter{display:flex!important;flex-direction:column!important}
+ #qaWelcome .qaSinglePageCenter>.qaHomeHeroGroup{order:0!important}
+ #qaWelcome .qaSinglePageCenter>#qaSceneLib{order:1!important}
+ #qaWelcome .qaSinglePageCenter>.qaAboveVideoBackgrounds{order:2!important}
+ #qaWelcome .qaSinglePageCenter>.qaHomeCompactFold{order:3!important}
+ #qaWelcome #qaPrepStudio .qpWorkspace{display:flex!important;flex-direction:column!important}
+ #qaWelcome #qaPrepStudio .qpWorkspace>.qaActualSideRow{order:-100!important}
+ #qaWelcome #qaPrepStudio .qpWorkspace>.qaPlaybackBar{order:-90!important}
+ #qaWelcome #qaPrepStudio .qpWorkspace>#qaInlineLibrary{order:1000!important}
+ #qaWelcome #qaPrepStudio .qaTopTools button{min-height:32px!important;font-size:11px!important;padding:4px!important}
  /* Single top banner only: remove descriptive editor card and repeated promotional artwork. */
  #qaWelcome .qaEmbeddedHomeEditor .qsl-head{display:none!important}
  #qaWelcome .qaEmbeddedHomeEditor .qpMobileHero{display:none!important}
@@ -167,7 +177,7 @@ coll.classList.add('qaCompactLibraryBelowBanner');
  #qaWelcome .qaAboveVideoBackgrounds{margin:5px 0!important}
  #qaWelcome .qaAboveVideoBackgrounds{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 3px;padding:6px 10px;background:#17141c;border:1px solid #68523d;border-radius:9px;color:#e9d5b2;font-size:12px}
  #qaWelcome .qaAboveVideoBackgrounds button{padding:5px 9px!important;border:1px solid #84633c!important;border-radius:7px!important;background:#211923!important;color:#f1d69d!important;font-size:12px!important}
- #qaWelcome .qaEmbeddedHomeEditor{display:block!important;visibility:visible!important;position:relative!important;max-width:100%!important;width:100%!important;margin:8px 0!important}
+ #qaWelcome .qaEmbeddedHomeEditor{display:flex!important;flex-direction:column!important;visibility:visible!important;position:relative!important;max-width:100%!important;width:100%!important;margin:8px 0!important}
  #qaWelcome .qaEmbeddedHomeEditor .qsl-layout{max-width:100%!important}
  #qaWelcome .qaEmbeddedHomeEditor .qsl-editor{max-width:100%!important}
  #qaWelcome .qaHomeShell{display:block!important;max-width:1180px!important;margin:0 auto!important}
