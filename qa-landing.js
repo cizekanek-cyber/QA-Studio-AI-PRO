@@ -99,18 +99,19 @@ if(originalEditor){
  originalEditor.classList.add('qaEmbeddedHomeEditor');heroGroup.after(originalEditor);
  // On the homepage the actual player is the first element directly below the banner.
  const prioritizeHomePlayer=()=>{
-  const drawer=originalEditor.querySelector('#qaUnifiedDrawer');
-  if(drawer&&drawer.parentElement===originalEditor&&originalEditor.firstElementChild!==drawer)originalEditor.prepend(drawer);
   const player=originalEditor.querySelector('#qaPrepStudio');
-  if(player&&drawer&&player.parentElement===drawer&&drawer.firstElementChild!==player)drawer.prepend(player);
+  if(player&&originalEditor.firstElementChild!==player)originalEditor.prepend(player);
  };
  prioritizeHomePlayer();
  const homePlayerObserver=new MutationObserver(prioritizeHomePlayer);
- homePlayerObserver.observe(originalEditor,{childList:true,subtree:false});
+ homePlayerObserver.observe(originalEditor,{childList:true,subtree:true});
  const homePlayerStyle=document.createElement('style');homePlayerStyle.textContent=`
+ #qaWelcome .qaEmbeddedHomeEditor{display:flex!important;flex-direction:column!important}
+ #qaWelcome .qaEmbeddedHomeEditor>#qaPrepStudio{order:-100!important;width:100%!important;max-width:100%!important}
+ #qaWelcome .qaEmbeddedHomeEditor #qaUnderVideoTools{min-width:0!important}
  @media(max-width:700px){
  #qaWelcome .qaEmbeddedHomeEditor{display:flex!important;flex-direction:column!important;gap:6px!important}
- #qaWelcome .qaEmbeddedHomeEditor>#qaUnifiedDrawer{order:-10!important;width:100%!important;margin:0!important}
+ #qaWelcome .qaEmbeddedHomeEditor>#qaUnifiedDrawer{order:10!important;width:100%!important;margin:0!important}
  #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio{width:100%!important;max-width:100%!important;margin:0!important;padding:4px!important;box-sizing:border-box!important}
  #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaMediaMode{order:0!important}
  #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio .qpWorkspace>.qaActualSideRow{order:1!important}
