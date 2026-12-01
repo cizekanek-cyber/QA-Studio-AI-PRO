@@ -735,6 +735,22 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  window.addEventListener('qa:language',translate);
  window.addEventListener('qa:motion-mode',e=>{finishRecording();stop();stopSound();cancelVoice();if(['image','sound','voice','video'].includes(e.detail)){mode=e.detail;root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=k.toLowerCase()!==mode;translate();if(mode==='voice')void refreshVoiceAllowance();}else if(e.detail==='locked'){root.hidden=true}else{root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=true;translate()}});
  window.addEventListener('pagehide',()=>{finishRecording(true);stop();stopSound();cancelVoice()});
+ // Keep the live canvas and transport first in actual DOM, independent of legacy CSS.
+ const enforcePlayerOrder=()=>{
+ if(workspace.firstElementChild!==qaActualSideRow)workspace.prepend(qaActualSideRow);
+ if(qaActualSideRow.firstElementChild!==stage)qaActualSideRow.prepend(stage);
+ if(stage.nextElementSibling!==transport)stage.after(transport);
+ if(transport.nextElementSibling!==scrub)transport.after(scrub);
+ workspace.style.setProperty('display','flex','important');
+ workspace.style.setProperty('flex-direction','column','important');
+ qaActualSideRow.style.setProperty('order','-9999','important');
+ qaActualSideRow.style.setProperty('display','flex','important');
+ qaActualSideRow.style.setProperty('flex-direction','column','important');
+ for(const [node,order] of [[stage,-3],[transport,-2],[scrub,-1]])node.style.setProperty('order',String(order),'important');
+ };
+ enforcePlayerOrder();
+ new MutationObserver(enforcePlayerOrder).observe(workspace,{childList:true});
+ window.addEventListener('qa:motion-mode',enforcePlayerOrder);
  translate();paintImage(null);const current=document.getElementById('qaSceneLib')?.dataset.qaEditorMode;window.dispatchEvent(new CustomEvent('qa:motion-mode',{detail:current||'editor'}));return true
 }
 function tick(){if(!mount()&&++tries<40)setTimeout(tick,250)}tick();
