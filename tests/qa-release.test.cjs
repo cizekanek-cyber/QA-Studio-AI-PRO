@@ -221,3 +221,16 @@ test('Editor exposes direct photo and video editing switches',()=>{
  assert.match(ui,/data-quick-mode="video"/);
  assert.match(ui,/quickButtons\)b\.onclick=\(\)=>open\(b\.dataset\.quickMode\)/);
 });
+
+test('Creator tools keep the free path local and require a server decision for VIP designs',()=>{
+ const ui=file('qa-creator-tools.js'),html=file('index.html'),sw=file('sw.js'),editor=file('qa-prep-studio.js');
+ assert.match(ui,/function paint\(canvas,format,recipe,image,title\)/);
+ assert.match(ui,/\['9:16','1:1','16:9'\]|tag:'9:16'[\s\S]*tag:'1:1'[\s\S]*tag:'16:9'/);
+ assert.match(ui,/firefly\.adobe\.com\/generate\/video/);
+ assert.match(ui,/target:'_blank',rel:'noopener noreferrer'/);
+ assert.match(ui,/qa-photo-template-access/);
+ assert.match(ui,/Authorization:'Bearer '\+data\.session\.access_token/);
+ assert.match(editor,/addFile\('video',file,file\.name,undefined,start\)/);
+ assert.match(html,/await loadModule\(creator\)/);
+ assert.match(sw,/'\.\/qa-creator-tools\.js'/);
+});

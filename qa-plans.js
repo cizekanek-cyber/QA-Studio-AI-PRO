@@ -10,4 +10,24 @@ async function status(){const n=++requestNo;rights=null;sync();try{const a=await
 async function buy(test){q('qaEditorTestLink').hidden=true;q('qaEditorBuy').disabled=true;q('qaEditorTestBuy').disabled=true;try{const r=await call({action:test?'test':'buy',plan:q('qapPack').value});if(r.test_only!==test||!String(r.url).startsWith('https://checkout.stripe.com/'))throw Error('Unexpected checkout mode');q('qaEditorTestLink').href=r.url;q('qaEditorTestLink').hidden=false;q('qaEditorAccess').textContent=test?t('Test: žádná skutečná platba.','Test: no real charge.'):t('Pokračuj na zabezpečený Stripe.','Continue to secure Stripe checkout.');}catch(e){q('qaEditorAccess').textContent=e.message}finally{q('qaEditorTestBuy').disabled=false;sync()}}
 q('qapPack').onchange=sync;q('qaEditorBuy').onclick=()=>buy(false);q('qaEditorTestBuy').onclick=()=>buy(true);q('qapBalanceRefresh').onclick=status;const old=button.onclick;button.onclick=()=>{old();status()};window.addEventListener('qa:language',render);window.addEventListener('qa:auth-ready',status);try{window.QAAuthCore.createClient().auth.onAuthStateChange(()=>status())}catch{}render();
 const qp=new URLSearchParams(location.search);const id=qp.get('session_id');if(qp.get('editor_payment')==='success'&&/^cs_test_[A-Za-z0-9]+$/.test(id||'')){window.addEventListener('qa:auth-ready',async()=>{button.click();try{const r=await call({action:'verify_test',session_id:id});q('qaEditorAccess').textContent=r.verified?t('Testovací nákup ověřen.','Test purchase verified.'):t('Testovací platba nepotvrzena.','Test payment not confirmed.');}catch(e){q('qaEditorAccess').textContent=e.message}},{once:true})}
+// Only the signed server entitlement can confirm access after live checkout.
+window.qaShowEditorCheckoutReturn=async()=>{
+ if(qp.get('editor_payment')==='cancel'){old();q('qaEditorAccess').textContent=t('Platba byla zrušena.','Payment cancelled.');return;}
+ if(qp.get('editor_payment')!=='success'||!/^cs_live_[A-Za-z0-9]+$/.test(id||''))return;
+ old();
+ q('qaEditorAccess').textContent=t('Čekám na potvrzení platby od Stripe…','Waiting for Stripe confirmation…');
+ try{
+  for(const wait of [0,1000,2000,3000,4000]){
+   if(wait)await new Promise(r=>setTimeout(r,wait));
+   const a=await call({action:'status'});
+   if(a.editor_active&&a.editor_until){
+    q('qapBalance').textContent=t('Přístup je aktivní do ','Access is active until ')+new Date(a.editor_until).toLocaleString();
+    q('qaEditorAccess').textContent=t('Přístup je připravený. Vrať se do editoru.','Access is ready. Return to the editor.');
+    return;
+   }
+  }
+  q('qaEditorAccess').textContent=t('Přístup zatím není potvrzený. Za chvíli klikni na Ověřit licenci.','Access is not confirmed yet. Try Check access shortly.');
+ }catch{q('qaEditorAccess').textContent=t('Stav přístupu se nepodařilo načíst. Přihlas se a klikni na Ověřit licenci.','Could not check access. Sign in, then select Check access.');}
+};
+
 })();
