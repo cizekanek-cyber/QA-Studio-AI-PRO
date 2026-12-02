@@ -537,7 +537,7 @@ window.addEventListener('qa:insert-template',event=>{
  const detail=event.detail||{},blob=detail.blob;
  if(!(blob instanceof Blob)||!blob.type.startsWith('image/'))return;
  const file=new File([blob],detail.name||'template.png',{type:blob.type});
- qaSetBackground(file);
+ stage.classList.remove('qaLocalVideoPreview');stop();videoNode.hidden=true;qaSyncModeButtons('image');qaPlaceTools();qaSetBackground(file);
  status('Šablona vložena do editoru.','Template inserted into editor.');
 });
 window.addEventListener('qa:insert-cutout',event=>{
@@ -724,7 +724,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
   const start=Math.max(0,...clips.filter(c=>c.track==='video'||c.track==='motion').map(c=>c.start+c.len));
   if(start>=MAX-.2){fold.open=true;status('Časová osa je plná.','The timeline is full.');return;}
   addFile('video',file,file.name,undefined,start);
-  stage.classList.add('qaLocalVideoPreview');qaPlaceTools();toolFold.open=true;fold.open=true;
+  stage.classList.add('qaLocalVideoPreview');qaSyncModeButtons('video');qaPlaceTools();toolFold.open=true;fold.open=true;
   q('qpSeek').value=start;q('qpSeek').oninput();
  });
  window.addEventListener('qa:motion-import',e=>{if(e.detail?.file)addFile('motion',e.detail.file,e.detail.file.name||'Motion.webm',e.detail.duration)});

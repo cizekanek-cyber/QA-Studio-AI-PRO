@@ -166,6 +166,7 @@ style.textContent=`
 #qaWelcome #qaPrepStudio .qpWorkspace>:is(.qaTopTools,.qaDirectImport,.qaPlaybackBar:empty){display:none!important}
 #qaWelcome #qaPrepStudio .qaActualSideRow>.qpStage{width:min(100%,760px)!important;margin:0 auto!important}
 #qaWelcome #qaPrepStudio .qaActualSideRow>.qpStage :is(canvas,video){max-height:min(46vh,415px)!important;object-fit:contain!important}
+#qaPrepStudio .qpStage:has(#qpPlayer:not([hidden])) :is(.qaPersistentBackground,.qaBrandPlaceholder){display:none!important}
 #qaPrepStudio .qpWorkspace>.qaCreatorQuick{order:-85!important}
 #qaPrepStudio .qpWorkspace>.qaCreatorShelf{order:950!important}
 #qaPrepStudio .qaCreatorQuick,#qaPrepStudio .qaCreatorShelf{box-sizing:border-box;width:100%;min-width:0;background:#191823;border:1px solid #39324b;border-radius:13px;padding:8px;color:#f6eeff}
