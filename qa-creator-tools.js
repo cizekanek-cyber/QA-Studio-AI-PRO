@@ -2,11 +2,11 @@
 (()=>{
 'use strict';
 const formats=[
- {tag:'9:16',w:1080,h:1920,names:[['Reels · Noir','Reels · Noir'],['Příběh · Glow','Story · Glow'],['Promo · Neon','Promo · Neon'],['Portrét · Velvet','Portrait · Velvet']],free:['#110d1d','#a78bfa','REELS',.08,.12,.84,.68]},
- {tag:'1:1',w:1080,h:1080,names:[['Čtverec · Studio','Square · Studio'],['Album · Editorial','Album · Editorial'],['Produkt · Gold','Product · Gold'],['Mozaika · Pop','Mosaic · Pop']],free:['#142930','#8de7cf','STUDIO',.08,.13,.84,.63]},
- {tag:'16:9',w:1920,h:1080,names:[['Širokoúhlá · Film','Widescreen · Film'],['Příroda · Horizon','Nature · Horizon'],['Kanál · Spotlight','Channel · Spotlight'],['Úvod · Panorama','Intro · Panorama']],free:['#141b30','#f4c985','CINEMA',.05,.10,.62,.80]}
+ {tag:'9:16',w:1080,h:1920,names:[['Reels · Noir','Reels · Noir'],['Příběh · Glow','Story · Glow'],['Promo · Neon','Promo · Neon'],['Portrét · Velvet','Portrait · Velvet'],["Polární signál","Arctic Signal"],["Růžová hodina","Rose Hour"],["Les na filmu","Forest Film"],["Sametová noc","Velvet Night"]],free:['#110d1d','#a78bfa','REELS',.08,.12,.84,.68]},
+ {tag:'1:1',w:1080,h:1080,names:[['Čtverec · Studio','Square · Studio'],['Album · Editorial','Album · Editorial'],['Produkt · Gold','Product · Gold'],['Mozaika · Pop','Mosaic · Pop'],["Jantarový tisk","Amber Print"],["Orchidejová obálka","Orchid Cover"],["Pohlednice od moře","Tide Postcard"],["Měděné studio","Copper Studio"]],free:['#142930','#8de7cf','STUDIO',.08,.13,.84,.63]},
+ {tag:'16:9',w:1920,h:1080,names:[['Širokoúhlá · Film','Widescreen · Film'],['Příroda · Horizon','Nature · Horizon'],['Kanál · Spotlight','Channel · Spotlight'],['Úvod · Panorama','Intro · Panorama'],["Modrý atlas","Blue Atlas"],["Růžová premiéra","Rose Premiere"],["Olivový deník","Olive Journal"],["Zlaté plátno","Champagne Screen"]],free:['#141b30','#f4c985','CINEMA',.05,.10,.62,.80]}
 ];
-const vipIds=[['reels-glow','reels-neon','reels-velvet'],['square-editorial','square-gold','square-pop'],['wide-horizon','wide-spotlight','wide-panorama']];
+const vipIds=[['reels-glow','reels-neon','reels-velvet','arctic-signal','rose-hour','forest-film','velvet-night'],['square-editorial','square-gold','square-pop','amber-print','orchid-cover','tide-postcard','copper-studio'],['wide-horizon','wide-spotlight','wide-panorama','blue-atlas','rose-premiere','olive-journal','champagne-screen']];
 const t=(cs,en)=>localStorage.getItem('qa-studio-language')==='cs'?cs:en;
 const element=(type,cls,attrs={})=>{const el=document.createElement(type);if(cls)el.className=cls;Object.assign(el,attrs);return el};
 const str=(el,cs,en)=>{el.textContent=t(cs,en);return el};
@@ -129,8 +129,8 @@ function mount(){
  for(const format of formats)format.names.forEach((name,index)=>{
    const card=element('button','qaCreatorCard',{type:'button'});
    const art=element('span','qaCreatorArt');
-   art.setAttribute('aria-hidden','true');art.dataset.look=String(index);
-   art.style.setProperty('--qa-color',format.free[1]);art.style.setProperty('--qa-frame',format.w+' / '+format.h);
+   art.setAttribute('aria-hidden','true');art.dataset.look=String(index%4);
+   art.style.setProperty('--qa-color',index<4?format.free[1]:['#8ac8e9','#ffb4bc','#a1d2aa','#e8c991'][index-4]);art.style.setProperty('--qa-frame',format.w+' / '+format.h);
    const desc=element('strong'),meta=element('small');
    meta.textContent=format.tag+' · '+(index?'VIP':'');
    card.append(art,desc,meta);card.setAttribute('aria-pressed','false');
@@ -145,7 +145,7 @@ function mount(){
   str(firefly,'AI video zdarma','Free AI video');firefly.setAttribute('aria-label',t('Otevřít Adobe Firefly v nové kartě','Open Adobe Firefly in a new tab'));
   str(importVideo,'Vložit video','Import video');str(importPhoto,'Vložit fotku','Import photo');
   str(note,'Adobe Firefly: bezplatný účet s omezením. Stáhni MP4 a vlož ho zpět.','Adobe Firefly: limited free account. Download the MP4 and import it here.');
-  str(summary,'Fotošablony · 3 zdarma + 9 VIP','Photo templates · 3 free + 9 VIP');
+  str(summary,'Fotošablony · 3 zdarma + 21 VIP','Photo templates · 3 free + 21 VIP');
   str(intro,'Vyber styl a dosaď vlastní fotku. Fotka zůstává v prohlížeči.','Choose a style and add your own photo. It stays in your browser.');
   str(titleLabel,'Vlastní nadpis (nepovinný)','Your title (optional)');
   preview.setAttribute('aria-label',t('Náhled fotošablony','Photo template preview'));

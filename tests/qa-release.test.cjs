@@ -234,3 +234,12 @@ test('Creator tools keep the free path local and require a server decision for V
  assert.match(html,/await loadModule\(creator\)/);
  assert.match(sw,/'\.\/qa-creator-tools\.js'/);
 });
+
+test('VIP launch previews one non-recurring 99 CZK offer and routes checkout through the server',()=>{
+ const plans=file('qa-plans.js'),landing=file('qa-landing.js'),terms=file('licenses.html');
+ assert.match(plans,/const offers=\[\["editor_month",30,99\]\]/);
+ assert.match(plans,/bez automatické obnovy/);
+ assert.match(plans,/enabled_plans\?\.includes/);
+ assert.match(landing,/const pricing=\[\{"key":"d30","days":30,"price":"99","id":"editor_month"\}\]/);
+ assert.match(terms,/<td>QA Studio VIP<\/td><td>30<\/td><td>99 Kč<\/td>/);
+});
