@@ -19,9 +19,13 @@ window.qaShowEditorCheckoutReturn=async()=>{
  try{
   for(const wait of [0,1000,2000,3000,4000]){
    if(wait)await new Promise(r=>setTimeout(r,wait));
-   const a=await call({action:'status'});
-   if(a.editor_active&&a.editor_until){
-    q('qapBalance').textContent=t('Přístup je aktivní do ','Access is active until ')+new Date(a.editor_until).toLocaleString();
+   const a=await call({action:'purchase_status',session_id:id});
+   if(a.state==='revoked'||a.state==='expired'){
+    q('qaEditorAccess').textContent=a.state==='revoked'?t('Přístup z této platby už není platný.','Access from this payment was revoked.'):t('Platnost tohoto přístupu už skončila.','This pass has expired.');
+    return;
+   }
+   if(a.state==='active'&&a.expires_at){
+    q('qapBalance').textContent=t('Přístup je aktivní do ','Access is active until ')+new Date(a.expires_at).toLocaleString();
     q('qaEditorAccess').textContent=t('Přístup je připravený. Vrať se do editoru.','Access is ready. Return to the editor.');
     return;
    }

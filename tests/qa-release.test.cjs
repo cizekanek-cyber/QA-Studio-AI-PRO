@@ -243,3 +243,13 @@ test('VIP launch previews one non-recurring 99 CZK offer and routes checkout thr
  assert.match(landing,/const pricing=\[\{"key":"d30","days":30,"price":"99","id":"editor_month"\}\]/);
  assert.match(terms,/<td>QA Studio VIP<\/td><td>30<\/td><td>99 Kč<\/td>/);
 });
+
+
+test('Returning from a live payment checks that specific server-verified purchase',()=>{
+ const plans=file('qa-plans.js');
+ const checkout=plans.slice(plans.indexOf('window.qaShowEditorCheckoutReturn='));
+ assert.match(checkout,/action:'purchase_status',session_id:id/);
+ assert.match(checkout,/a.state==='active'&&a.expires_at/);
+ assert.doesNotMatch(checkout,/action:'status'/);
+ assert.match(checkout,/a.state==='revoked'\|\|a.state==='expired'/);
+});
