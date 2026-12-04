@@ -253,3 +253,11 @@ test('Returning from a live payment checks that specific server-verified purchas
  assert.doesNotMatch(checkout,/action:'status'/);
  assert.match(checkout,/a.state==='revoked'\|\|a.state==='expired'/);
 });
+
+test('A local preview background is shared with the scene exporter',()=>{
+ const prep=file('qa-prep-studio.js'),scene=file('qa-animals.js');
+ assert.match(prep,/new CustomEvent\('qa:scene-background',\{detail:file\}\)/);
+ assert.match(scene,/addEventListener\('qa:scene-background'/);
+ assert.match(scene,/photo=img;customBackground=true/);
+ assert.match(prep,/\.qpStage:has\(>#qslCanvas\).*\.qaPreviewCutout/);
+});

@@ -302,6 +302,14 @@ q('#qslRatio').onchange=e=>{const p=e.target.value.split(':').map(Number);can.wi
 function exportDims(){const p=q('#qslRatio').value;return p==='9:16'?(isPro?[2160,3840]:[720,1280]):p==='1:1'?(isPro?[2160,2160]:[1080,1080]):(isPro?[3840,2160]:[1280,720])}
 q('#qslCaption').oninput=e=>caption=e.target.value;q('#qslTextColor').oninput=e=>captionColor=e.target.value;
 q('#qslBgUpload').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>20000000){status('Zvol obrázek do 20 MB.');return}const url=URL.createObjectURL(f);const im=new Image();im.onload=()=>{photoToken++;photo=im;customBackground=true;status('Vlastní fotografie vložena jako pozadí.')};im.onerror=()=>status('Pozadí se nepodařilo otevřít.');im.src=url;e.target.value=''};
+// The stage and downloaded scene must use the same local background.
+window.addEventListener('qa:scene-background',({detail:file})=>{
+ if(!(file instanceof Blob)||!file.type.startsWith('image/'))return;
+ const token=++photoToken,url=URL.createObjectURL(file),img=new Image();
+ img.onload=()=>{URL.revokeObjectURL(url);if(token!==photoToken)return;photo=img;customBackground=true;};
+ img.onerror=()=>URL.revokeObjectURL(url);
+ img.src=url;
+});
 q('#qslOriginalBg').onclick=()=>loadBg(selected);
 q('#qslUpload').onchange=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>14e6){status('Použij PNG, WebP nebo JPG do 14 MB.');e.target.value='';return}if(overlayItems.length>=20){status('Maximum je 20 jednotlivých objektů v jedné scéně.');return}const u=URL.createObjectURL(f);URL_REVOKE.add(u);let im=new Image();im.onload=()=>{overlayItems.push({img:im,x:.5,y:.54,scale:.34,url:u});selectedOverlay=overlayItems.length-1;syncObjectControls();status('Objekt přidán. Přetáhni jej prstem nebo myší přímo ve scéně.')};im.onerror=()=>{status('Nepodařilo se načíst obrázek.');URL.revokeObjectURL(u)};im.src=u;e.target.value=''};
 window.addEventListener('qa:insert-cutout',e=>{

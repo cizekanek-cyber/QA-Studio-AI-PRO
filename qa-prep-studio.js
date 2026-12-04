@@ -544,7 +544,7 @@ window.addEventListener('qa:insert-cutout',event=>{
  const detail=event.detail||{},blob=detail.blob;
  if(!(blob instanceof Blob)||!blob.type.startsWith('image/'))return;
  const image=document.createElement('img'),url=URL.createObjectURL(blob);
- image.src=url;image.alt=detail.name||'PNG objekt';image.draggable=false;
+ image.src=url;image.alt=detail.name||'PNG objekt';image.draggable=false;image.className='qaPreviewCutout';
  image.style.cssText='position:absolute;left:30%;top:20%;width:40%;height:60%;object-fit:contain;z-index:8;touch-action:none;cursor:move;pointer-events:auto';
  stage.append(image);
  let pointer=null;
@@ -558,7 +558,11 @@ window.addEventListener('qa:insert-cutout',event=>{
 const qaDownloadBackground=document.createElement('button');qaDownloadBackground.type='button';qaDownloadBackground.className='qaReplaceBackground';qaDownloadBackground.textContent='Stáhnout obrázek';qaDownloadBackground.hidden=true;qaDownloadBackground.onclick=()=>{if(!qaCurrentBackground)return;const url=URL.createObjectURL(qaCurrentBackground);const link=document.createElement('a');link.href=url;link.download='QA-Studio-pozadi.'+(qaCurrentBackground.type==='image/png'?'png':qaCurrentBackground.type==='image/webp'?'webp':'jpg');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
 qaReplace.after(qaDownloadBackground);
 const qaOriginalSetBackground=qaSetBackground;
-qaSetBackground=function(file,persist=true){qaOriginalSetBackground(file,persist);qaDownloadBackground.hidden=false;};
+qaSetBackground=function(file,persist=true){
+ if(!file?.type?.startsWith('image/'))return;
+ qaOriginalSetBackground(file,persist);qaDownloadBackground.hidden=false;
+ window.dispatchEvent(new CustomEvent('qa:scene-background',{detail:file}));
+};
 qaRestoreBackground();qaRestoreClips();
 
 const transport=q('qpPlay').parentElement;transport.classList.add('qaCompactTransport');const scrub=q('qpSeek').parentElement;stage.after(transport);qaActualSideRow.append(scrub);scrub.classList.add('qaCompactScrub');
@@ -639,6 +643,7 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaBrandPlaceholder{position:absolute;inset:0;width:100%;height:100%;background:radial-gradient(ellipse at 50% 42%,#30205b 0%,#100d21 55%,#08070e 100%);z-index:5;pointer-events:none;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:clamp(3px,1.1vw,12px);color:#f6f0ff;text-align:center;overflow:hidden}#qaPrepStudio .qaBrandPlaceholder .qaBrandMark{width:clamp(48px,11vw,104px);height:clamp(48px,11vw,104px);border:2px solid #d7b5ff;border-radius:50%;display:grid;place-items:center;font:bold clamp(22px,5vw,45px) Georgia,serif;color:#f7e8ff;box-shadow:0 0 30px #9c60ff66,inset 0 0 16px #8b5cd744}#qaPrepStudio .qaBrandPlaceholder strong{font-size:clamp(13px,3vw,28px);letter-spacing:.1em}#qaPrepStudio .qaBrandPlaceholder em{font-style:normal;color:#c5a3ff}#qaPrepStudio .qaBrandPlaceholder small{font-size:clamp(8px,1.1vw,12px);letter-spacing:.22em;color:#c6b7df}
 #qaPrepStudio .qaBrandPlaceholder[hidden]{display:none!important}
 #qaPrepStudio .qaPersistentBackground:not([hidden]){z-index:5!important}
+#qaPrepStudio .qpStage:has(>#qslCanvas) > :is(.qaPersistentBackground,.qaBrandPlaceholder,.qaPreviewCutout){display:none!important}
 #qaPrepStudio .qaPersistentBackground{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1;pointer-events:none;background:#09090e}
 #qaPrepStudio .qpStage.qaHasUploadedBackground>canvas,#qaPrepStudio .qpStage.qaHasUploadedBackground>video{position:relative;z-index:2;background:transparent!important}
 #qaPrepStudio .qaReplaceBackground{font-size:11px!important;padding:5px 9px!important;margin:3px auto!important;display:block}
