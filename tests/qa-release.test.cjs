@@ -261,3 +261,15 @@ test('A local preview background is shared with the scene exporter',()=>{
  assert.match(scene,/photo=img;customBackground=true/);
  assert.match(prep,/\.qpStage:has\(>#qslCanvas\).*\.qaPreviewCutout/);
 });
+
+
+test('Direct editor fallback only advertises the approved VIP pass',()=>{
+ const fallback=file('index-1.html'),entry=file('index.html');
+ const pricing=fallback.match(/<section id="pricing"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(pricing);
+ assert.match(pricing,/99 Kč <small>\/ 30 dní<\/small>/);
+ assert.match(pricing,/Bez automatického prodlužování/);
+ assert.match(pricing,/Veřejný prodej zatím není spuštěný/);
+ assert.doesNotMatch(fallback,/(?:129|79|1 190) Kč|VÁNOČNÍ BALÍČEK/);
+ assert.match(entry,/index-1\.html\?v=20261206-vip-cenik/);
+});
