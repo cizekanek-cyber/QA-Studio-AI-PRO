@@ -28,7 +28,7 @@ function init(){
  #qaUnifiedTools .quTabs button[aria-pressed="true"]{background:#62419b;border-color:#c09fff}
  #qaSceneLib [data-qu-drawer]{margin-top:12px}
  #qaSceneLib [data-qu-drawer][hidden]{display:none!important}
- #qaUnifiedTools .quHint{font-size:12px;color:#e4cda1;margin-top:11px}
+ #qaUnifiedTools .quHint{font-size:12px;color:#bfdbfe;background:#172e50;border:1px solid #416da5;border-radius:8px;padding:8px;margin-top:11px}
  #qaSceneLib .qsl-layout .qsl-editor>canvas{max-height:60vh;object-fit:contain}
  #qaSceneLib .qsl-editor .qsl-row{gap:7px}
  #qaSceneLib .qsl-gallery{display:none}
@@ -40,7 +40,7 @@ function init(){
  #qaSceneLib.qu-preparation #qaUnifiedDrawer{display:block!important}
  #qaSceneLib #qaCutoutPanel,#qaSceneLib #qaGalleryPanel,#qaSceneLib #qaFunnyPanel{max-width:100%!important;margin:0!important}
  #qaSceneLib #qaGalleryPanel .qagDetail{position:static}
- @media(max-width:600px){#qaSceneLib{padding:8px}#qaUnifiedTools .quTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#qaUnifiedTools .quTabs button{font-size:12px;padding:10px 6px}#qaSceneLib .qsl-layout .qsl-editor>canvas{max-height:42vh}}
+ @media(max-width:600px){#qaSceneLib{padding:8px}#qaUnifiedTools .quTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#qaUnifiedTools .quTabs button{font-size:11px;padding:8px 3px;min-width:0;overflow-wrap:anywhere}#qaSceneLib .qsl-layout .qsl-editor>canvas{max-height:42vh}}
  `;document.head.append(style);
  const wrap=document.createElement('div');wrap.id='qaUnifiedTools';wrap.innerHTML=`<h2>🎬 Jeden editor pro všechno</h2><p>Vyber pozadí, přidej samostatnou průhlednou postavu nebo zvíře, uprav vrstvy a exportuj ze stejného plátna.</p><div class="quTabs" role="group" aria-label="Knihovna hlavního editoru"></div><div class="quHint" id="quHint"></div>`;
  scene.insertBefore(wrap,layout);
