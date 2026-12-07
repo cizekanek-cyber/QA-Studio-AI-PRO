@@ -66,6 +66,7 @@ QA Studio AI PRO je kreativní aplikace pro web a mobilní zařízení. Naším 
 - [Release checklist / Kontrola připravenosti](LAUNCH_READINESS.md)
 - [Original asset production / Tvorba šablon](ASSET_PRODUCTION.md)
 - [Hosting setup / Nastavení hostingu](CLOUDFLARE_SETUP.md)
+- [Browser test evidence / Ověření editoru v prohlížeči](QA_BROWSER_VERIFICATION.md)
 
 Automated development checks:
 
