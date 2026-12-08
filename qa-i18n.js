@@ -59,7 +59,7 @@ function apply(){
  setText('#qacCategory option[value="lide"]',t.people);
  setText('#qacSearch',t.search,'placeholder');
  setText('#qacMore',t.more);
- allText('#qacGrid .qac-card button',t.insert);
+ allText('#qacGrid .qac-card button[data-qa-cutout-insert]',t.insert);
  setText('#pricing h2','QA Studio AI PRO — '+t.prices);
  setText('#pricing p.sub',t.priceDesc);
  allText('#pricing .price-card .price-state',t.inactive);

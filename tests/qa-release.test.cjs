@@ -273,3 +273,10 @@ test('Direct editor fallback only advertises the approved VIP pass',()=>{
  assert.doesNotMatch(fallback,/(?:129|79|1 190) Kč|VÁNOČNÍ BALÍČEK/);
  assert.match(entry,/index-1\.html\?v=20261206-vip-cenik/);
 });
+
+test('Cutout translation preserves the distinct original-preview button',()=>{
+ const cutouts=file('qa-cutouts.js'),i18n=file('qa-i18n.js');
+ assert.match(cutouts,/button\.dataset\.qaCutoutInsert='true'/);
+ assert.match(i18n,/\.qac-card button\[data-qa-cutout-insert\]/);
+ assert.doesNotMatch(i18n,/\.qac-card button',t\.insert/);
+});
