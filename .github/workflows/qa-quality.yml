@@ -20,7 +20,7 @@ jobs:
       - name: Validate auth, UI modules and release links
         run: node --test tests/qa-release.test.cjs
       - name: Verify actual editor initialization in Chrome
-        run: node --test tests/qa-browser-mount.test.cjs tests/qa-narration.test.cjs
+        run: node --test tests/qa-browser-mount.test.cjs tests/qa-narration.test.cjs tests/qa-project-archive.test.cjs
       - name: Build Cloudflare Pages output (without provider secrets)
         run: node scripts/build-cloudflare.cjs
       - name: Verify deploy assets and route security

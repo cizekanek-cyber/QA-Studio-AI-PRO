@@ -39,6 +39,31 @@ function qaNarrationProsody(rate,pitch,emotion){
  return {rate:Math.max(.5,Math.min(2,rate*v[0])),pitch:Math.max(.5,Math.min(2,pitch*v[1])),volume:v[2]};
 }
 
+// Project archives are local, bounded and contain embedded media only.
+function qaProjectClipLength(track,duration,start=0,offset=0,requested=null){
+ const available=Math.min(MAX-start,track==='image'?MAX:duration-offset);
+ return Math.max(0,Math.min(available,requested===null?(track==='image'?5:available):requested));
+}
+function qaDecodeProject(data){
+ if(!data||data.version!==2||!Array.isArray(data.clips)||data.clips.length>24)throw Error('Invalid project archive');
+ let bytes=0;
+ const items=data.clips.map(c=>{
+  if(!c||!tracks.includes(c.track)||typeof c.source!=='string'||typeof c.name!=='string'||c.name.length>512)throw Error('Invalid project clip');
+  const match=c.source.match(/^data:((?:image\/(?:png|jpeg|webp)|video\/(?:mp4|webm)|audio\/(?:wav|wave|x-wav|mpeg|mp4|webm|ogg|aac|flac|x-m4a))(?:;codecs=[a-zA-Z0-9.,-]+)?);base64,([A-Za-z0-9+/=]+)$/i);
+  if(!match)throw Error('Unsupported embedded media');
+  const mime=match[1].toLowerCase(),family=c.track==='image'?'image':(['video','motion'].includes(c.track)?'video':'audio');
+  if(!mime.startsWith(family+'/'))throw Error('Media type mismatch');
+  const len=match[2].length;
+  if(bytes+len*.75>60*1024*1024+72)throw Error('Project exceeds media limit');
+  const raw=atob(match[2]);bytes+=raw.length;if(bytes>60*1024*1024)throw Error('Project exceeds media limit');
+  const payload=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)payload[i]=raw.charCodeAt(i);
+  if(!payload.length)throw Error('Empty media');
+  if(![c.start,c.offset,c.len,c.volume].every(Number.isFinite)||c.start<0||c.start>=MAX||c.offset<0||c.len<=0||c.start+c.len>MAX+.001||c.volume<0||c.volume>1)throw Error('Invalid timeline positions');
+  return {track:c.track,name:c.name,file:new Blob([payload],{type:mime}),start:c.start,offset:c.offset,len:c.len,volume:c.volume};
+ });
+ return {items,text:typeof data.voice?.text==='string'?data.voice.text.slice(0,1500):'',prompt:typeof data.prompt==='string'?data.prompt.slice(0,2000):''};
+}
+
 // Local pitch/tempo processing. Align overlapping speech segments to reduce
 // phase cancellation and avoid the metallic sound of unaligned grains.
 function voiceDSP(input,sourceRate,semitones,tempo,effect,amount,volume,extra={}){
@@ -264,7 +289,17 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 #qaInlineLibrary h2{font-size:23px!important;letter-spacing:-.4px}
 #qaInlineLibrary [data-categories] button{border-radius:10px!important;border:1px solid #d5a04c!important;box-shadow:0 0 5px #c38a3633!important}
 `;document.head.append(qaApprovedStyle);
-const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=async()=>{try{const data=plan();data.version=2;data.note='Embedded timeline media; editable scene layers not included.';const snapshot=clips.slice();if(snapshot.reduce((n,c)=>n+c.file.size,0)>60*1024*1024){status('Projekt je příliš velký pro uložení JSON.','Project too large for JSON save.');return}data.clips=await Promise.all(snapshot.map(async c=>{const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(c.file)});return {track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume,source}}));download(new Blob([JSON.stringify(data)],{type:'application/json'}),'qa-project.json');status('Projekt uložen.','Project saved.')}catch{status('Projekt nelze uložit.','Cannot save project.')}};const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a uložení';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);const saveFold=document.createElement('details');saveFold.className='qpTimelineFold';const saveSummary=document.createElement('summary');saveSummary.textContent='Uložení a projekt';saveFold.append(saveSummary);qaApprovedActions.before(saveFold);saveFold.append(qaApprovedActions);const compactStyle=document.createElement('style');compactStyle.textContent='#qaPrepStudio .qpTimelineFold{padding:5px!important;margin:3px 0!important}#qaPrepStudio details>summary{cursor:pointer;padding:5px!important;font-size:13px!important}#qaPrepStudio .qaProjectActions button{min-height:32px!important;padding:5px!important;font-size:12px!important}#qaUnderVideoTools button{padding:6px 8px!important;font-size:13px!important;min-height:34px!important}#qaUnderVideoTools{gap:5px!important}';document.head.append(compactStyle);
+const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.dataset.cs='Uložit projekt s médii';qaSavePlan.dataset.en='Save project with media';qaSavePlan.textContent=t(qaSavePlan.dataset.cs,qaSavePlan.dataset.en);qaSavePlan.onclick=async()=>{try{const data=plan();data.version=2;data.note='Embedded timeline media; editable scene layers not included.';const snapshot=clips.slice();if(snapshot.some(c=>!c.ready)){status('Média se ještě načítají.','Media are still loading.');return}if(snapshot.reduce((n,c)=>n+c.file.size,0)>60*1024*1024){status('Projekt je příliš velký pro uložení JSON.','Project too large for JSON save.');return}data.clips=await Promise.all(snapshot.map(async c=>{const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(c.file)});return {track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume,source}}));download(new Blob([JSON.stringify(data)],{type:'application/json'}),'qa-project.json');status('Projekt uložen.','Project saved.')}catch{status('Projekt nelze uložit.','Cannot save project.')}};const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.dataset.cs='Otevřít scénový editor';qaExportScene.dataset.en='Open scene editor';qaExportScene.textContent=t(qaExportScene.dataset.cs,qaExportScene.dataset.en);qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');const qaOpenProject=document.createElement('button');qaOpenProject.type='button';qaOpenProject.id='qaOpenProject';qaOpenProject.dataset.cs='Načíst projekt';qaOpenProject.dataset.en='Open project';qaOpenProject.textContent=t(qaOpenProject.dataset.cs,qaOpenProject.dataset.en);
+const qaProjectInput=document.createElement('input');qaProjectInput.id='qaProjectInput';qaProjectInput.type='file';qaProjectInput.accept='.json,application/json';qaProjectInput.hidden=true;qaOpenProject.onclick=()=>qaProjectInput.click();
+qaProjectInput.onchange=async()=>{const file=qaProjectInput.files?.[0];qaProjectInput.value='';if(!file)return;if(file.size>84*1024*1024){status('Projekt je příliš velký.','Project is too large.');return}qaOpenProject.disabled=true;try{
+ const data=qaDecodeProject(JSON.parse(await file.text()));if(qaRestoreClipsRunning){status('Původní projekt se ještě načítá.','Existing project is still loading.');return}
+ if(clips.length&&!window.confirm(t('Nahradit aktuální časovou osu uloženým projektem?','Replace the current timeline with the saved project?')))return;
+ if(await window.qaCheckEditorAccess?.()!==true)return;
+ stop();stopSound();cancelVoice();for(const c of clips){c.el.pause?.();URL.revokeObjectURL(c.url)}clips=[];position=0;visualId=null;
+ for(const c of data.items){const item=addFile(c.track,c.file,c.name,undefined,c.start);if(item){item.offset=c.offset;item.volume=c.volume;item.qaSavedLen=c.len;}}
+ q('qpSpeech').value=data.text;q('qpPrompt').value=data.prompt;fold.open=true;toolFold.open=true;render();qaScheduleClipsSave();status('Projekt načten. Média se připravují.','Project loaded. Preparing media.');
+ }catch(err){console.warn('Project import failed',err);status('Neplatný nebo nepodporovaný projekt.','Invalid or unsupported project.')}finally{qaOpenProject.disabled=false}};
+qaApprovedActions.append(qaSavePlan,qaOpenProject,qaProjectInput,qaExportScene);fold.after(qaApprovedActions);const saveFold=document.createElement('details');saveFold.className='qpTimelineFold';const saveSummary=document.createElement('summary');saveSummary.textContent='Uložení a projekt';saveFold.append(saveSummary);qaApprovedActions.before(saveFold);saveFold.append(qaApprovedActions);const compactStyle=document.createElement('style');compactStyle.textContent='#qaPrepStudio .qpTimelineFold{padding:5px!important;margin:3px 0!important}#qaPrepStudio details>summary{cursor:pointer;padding:5px!important;font-size:13px!important}#qaPrepStudio .qaProjectActions button{min-height:32px!important;padding:5px!important;font-size:12px!important}#qaUnderVideoTools button{padding:6px 8px!important;font-size:13px!important;min-height:34px!important}#qaUnderVideoTools{gap:5px!important}';document.head.append(compactStyle);
 
 const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';
 const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';qaLeftRail.classList.add('qaLeftRail');qaRightRail.classList.add('qaRightRail');
@@ -769,15 +804,15 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
   const isImg=track==='image',isVideo=track==='video'||track==='motion';
   if(!(isImg?file.type.startsWith('image/'):isVideo?file.type.startsWith('video/'):file.type.startsWith('audio/'))){status('Nepodporovaný typ souboru.','Unsupported file type.');return}
   const url=URL.createObjectURL(file),el=isImg?new Image():document.createElement(isVideo?'video':'audio');const clip={id:nextId++,track,name,url,el,file,start,len:Math.min(5,MAX-start),offset:0,volume:1,source:5,ready:false};clips.push(clip);
-  const ready=()=>{if(!clips.includes(clip))return;const d=isImg?MAX:known||el.duration;if(!Number.isFinite(d)||d<=0){remove(clip.id);status('Délku souboru nelze načíst.','Cannot read media duration.');return}clip.source=d;clip.len=Math.min(isImg?5:d,30,MAX-clip.start);clip.ready=true;if(clip.qaSavedLen){clip.len=Math.min(clip.qaSavedLen,clip.source);delete clip.qaSavedLen;}render();qaScheduleClipsSave()};
+  const ready=()=>{if(!clips.includes(clip))return;const d=isImg?MAX:known||el.duration;if(!Number.isFinite(d)||d<=0){remove(clip.id);status('Délku souboru nelze načíst.','Cannot read media duration.');return}clip.source=d;clip.offset=isImg?0:Math.min(clip.offset,Math.max(0,d-.01));clip.len=qaProjectClipLength(track,d,clip.start,clip.offset,clip.qaSavedLen??null);clip.ready=true;delete clip.qaSavedLen;render();qaScheduleClipsSave()};
   if(isImg)el.onload=ready;else{el.preload='metadata';el.playsInline=true;el.onloadedmetadata=ready}
-  el.onerror=()=>{remove(clip.id);status('Médium nelze otevřít.','Cannot open media.')};el.src=url;render();qaScheduleClipsSave();
+  el.onerror=()=>{remove(clip.id);status('Médium nelze otevřít.','Cannot open media.')};el.src=url;render();qaScheduleClipsSave();return clip;
  }
  // Automatically preserve timeline clips and their media in the same browser.
  let qaRestoreClipsRunning=true,qaClipsSaveTimer=null;
  async function qaSaveClips(){if(qaRestoreClipsRunning)return;const db=await qaProjectDB();try{const snapshot=clips.map(c=>({file:c.file,track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume}));await new Promise((resolve,reject)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').put(snapshot,'timeline');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
  function qaScheduleClipsSave(){if(qaRestoreClipsRunning)return;clearTimeout(qaClipsSaveTimer);qaClipsSaveTimer=setTimeout(()=>qaSaveClips().catch(err=>console.warn('Timeline autosave failed',err)),650);}
- async function qaRestoreClips(){try{const db=await qaProjectDB();let saved;try{saved=await new Promise((resolve,reject)=>{const req=db.transaction('media','readonly').objectStore('media').get('timeline');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}if(Array.isArray(saved))for(const c of saved.slice(0,24)){if(!(c.file instanceof Blob)||!tracks.includes(c.track))continue;const id=nextId;addFile(c.track,c.file,c.name);const item=clips.find(x=>x.id===id);if(item){item.start=Number(c.start)||0;item.offset=Number(c.offset)||0;item.volume=Number.isFinite(c.volume)?c.volume:1;item.qaSavedLen=Number(c.len)||5;}}}catch(err){console.warn('Timeline restore failed',err);}finally{qaRestoreClipsRunning=false;render();}}
+ async function qaRestoreClips(){try{const db=await qaProjectDB();let saved;try{saved=await new Promise((resolve,reject)=>{const req=db.transaction('media','readonly').objectStore('media').get('timeline');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}if(Array.isArray(saved))for(const c of saved.slice(0,24)){if(!(c.file instanceof Blob)||!tracks.includes(c.track))continue;const start=clamp(c.start,0,MAX-.2);const item=addFile(c.track,c.file,c.name,undefined,start);if(item){item.offset=Math.max(0,Number(c.offset)||0);item.volume=Number.isFinite(c.volume)?clamp(c.volume,0,1):1;item.qaSavedLen=Number(c.len)>0?Number(c.len):5;}}}catch(err){console.warn('Timeline restore failed',err);}finally{qaRestoreClipsRunning=false;render();}}
  window.addEventListener('qa:creator-video',async e=>{
   const selected=e.detail;
   if(!(selected instanceof File))return;
