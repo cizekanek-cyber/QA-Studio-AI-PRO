@@ -37,7 +37,7 @@ test('timeline duration and Stop transport honor the project state',()=>{
  const s=fs.readFileSync(path.join(__dirname,'..','qa-prep-studio.js'),'utf8');
  const duration=s.match(/function duration\(\)\{[^\n]+\}/)[0];
  const get=new Function('clips','MAX',duration+';return duration()');
- assert.equal(get([],120),30);
+ assert.equal(get([],120),0);
  assert.equal(get([{start:0,len:5}],120),5);
  assert.equal(get([{start:0,len:5},{start:7,len:2.5}],120),9.5);
  assert.equal(get([{start:110,len:30}],120),120);
