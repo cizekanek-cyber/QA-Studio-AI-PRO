@@ -179,10 +179,14 @@ test('Homepage keeps all category cards in one collapsed library',()=>{
   assert.match(landing,/showAll\.hidden=true/);
   assert.match(landing,/belowFold=document\.createElement\('details'\)/);
 });
-test('Editor provides branded empty stage and local media recovery',()=>{
+test('Editor provides blank empty stage and local media recovery',()=>{
   const prep=file('qa-prep-studio.js');
   assert.match(prep,/qaBrandPlaceholder\.innerHTML=/);
-  assert.match(prep,/qaBrandMark/);
+  assert.match(prep,/qaBrandPlaceholder\.hidden=true; \/\/ No advertising/);
+  assert.match(prep,/qaClearMedia\.onclick/);
+  assert.match(prep,/store\.delete\('background'\);store\.delete\('timeline'\)/);
+  assert.match(file('qa-animals.js'),/let effects=\[\]/);
+  assert.doesNotMatch(file('qa-animals.js'),/syncEffects\(\);renderCards\(\);loadBg\(selected\)/);
   assert.doesNotMatch(prep,/qaBrandPlaceholder\.src='\.\/assets\/branding\/hero\.webp'/);
   assert(fs.existsSync(path.join(root,'assets/branding/hero.webp')));
   assert.match(prep,/qaRestoreBackground\(\);qaRestoreClips\(\)/);
