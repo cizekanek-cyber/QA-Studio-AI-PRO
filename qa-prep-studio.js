@@ -1,6 +1,6 @@
 /* Local preparation studio — no network requests, AI credits, billing or cloud upload. */
 (()=>{'use strict';
-const t=(cz,en)=>{try{return localStorage.getItem('qa-studio-language')==='cs'?cz:en}catch{return en}};
+const t=(cz,en)=>window.QALocale?.text(cz,en)??(localStorage.getItem('qa-studio-language')==='cs'?cz:en);
 const tracks=['image','motion','voice','sound','effects','video'];
 const names={image:['Obrázky','Images'],motion:['Animace','Motion'],voice:['Hlas','Voice'],sound:['Hudba a zvuk','Music & sound'],effects:['Efekty','Effects'],video:['Video','Video']};
 const label=k=>t(...names[k]);

@@ -2,7 +2,7 @@
    No external inference, credentials, uploads, billing or fake AI generation. */
 (()=>{'use strict';
 const cs=()=>{try{return localStorage.getItem('qa-studio-language')==='cs'}catch{return false}};
-const t=(a,b)=>cs()?a:b;
+const t=(a,b)=>window.QALocale?.text(a,b)??(cs()?a:b);
 const presets={
  walk:'Natural anatomically correct walking, grounded steps, stable body proportions, natural head and tail movement where applicable.',
  talk:'Subtle natural facial motion and jaw movement, preserve identity and anatomy. Use the supplied dialogue for lip sync only if the selected video model supports audio.',

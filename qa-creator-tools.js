@@ -7,7 +7,7 @@ const formats=[
  {tag:'16:9',w:1920,h:1080,names:[['Širokoúhlá · Film','Widescreen · Film'],['Příroda · Horizon','Nature · Horizon'],['Kanál · Spotlight','Channel · Spotlight'],['Úvod · Panorama','Intro · Panorama'],["Modrý atlas","Blue Atlas"],["Růžová premiéra","Rose Premiere"],["Olivový deník","Olive Journal"],["Zlaté plátno","Champagne Screen"]],free:['#141b30','#f4c985','CINEMA',.05,.10,.62,.80]}
 ];
 const vipIds=[['reels-glow','reels-neon','reels-velvet','arctic-signal','rose-hour','forest-film','velvet-night'],['square-editorial','square-gold','square-pop','amber-print','orchid-cover','tide-postcard','copper-studio'],['wide-horizon','wide-spotlight','wide-panorama','blue-atlas','rose-premiere','olive-journal','champagne-screen']];
-const t=(cs,en)=>localStorage.getItem('qa-studio-language')==='cs'?cs:en;
+const t=(cs,en)=>window.QALocale?.text(cs,en)??(localStorage.getItem('qa-studio-language')==='cs'?cs:en);
 const element=(type,cls,attrs={})=>{const el=document.createElement(type);if(cls)el.className=cls;Object.assign(el,attrs);return el};
 const str=(el,cs,en)=>{el.textContent=t(cs,en);return el};
 function paint(canvas,format,recipe,image,title){
