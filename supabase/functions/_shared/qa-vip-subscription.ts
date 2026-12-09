@@ -1,9 +1,16 @@
-import {VIP_PRICE_ID,vipSubscriptionState} from './qa-vip-subscription-policy.mjs';
+import {vipSubscriptionState} from './qa-vip-subscription-policy.mjs';
 
-// Explicit version keeps the invoice/charge relationship stable. Live only.
+import {vipEnvironment} from './qa-vip-environment.mjs';
+
+export const vipConfig = () => vipEnvironment(name => Deno.env.get(name));
+function requireVipConfig() {
+ const config = vipConfig();
+ if (!config) throw Error('Stripe subscription not configured');
+ return config;
+}
+// Explicit version keeps the invoice/charge relationship stable.
 export async function vipStripe(path:string, body?:URLSearchParams, idempotencyKey?:string){
- const key=Deno.env.get('QA_EDITOR_STRIPE_LIVE_KEY')||'';
- if(!/^(sk|rk)_live_[A-Za-z0-9]+$/.test(key))throw Error('Live Stripe not configured');
+ const {key}=requireVipConfig();
  const r=await fetch('https://api.stripe.com/v1/'+path,{method:body?'POST':'GET',headers:{
   Authorization:'Bearer '+key,'Stripe-Version':'2024-10-28.acacia',
   ...(body?{'Content-Type':'application/x-www-form-urlencoded'}:{}),
@@ -14,7 +21,7 @@ export async function vipStripe(path:string, body?:URLSearchParams, idempotencyK
 export function vipEnabled(){return Deno.env.get('QA_VIP_SUBSCRIPTION_ENABLED')==='true'}
 const uidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const objectId=(value:any,prefix:string)=>typeof value==='string'&&value.startsWith(prefix)&&/^[A-Za-z0-9_]+$/.test(value)?value:null;
-const portalConfiguration = () => objectId(Deno.env.get('QA_VIP_PORTAL_CONFIGURATION'), 'bpc_');
+const portalConfiguration = () => vipConfig()?.portal;
 export async function vipPortalCustomer(db:any, uid:string) {
  if (!portalConfiguration() || !uidPattern.test(uid)) return null;
  const {data,error} = await db.from('qa_subscriptions')
@@ -29,7 +36,7 @@ export async function createVipPortal(db:any, uid:string, site:string) {
  if (!customer || !configuration) throw Error('Předplatné nebylo nalezeno.');
  const session = await vipStripe('billing_portal/sessions',
   new URLSearchParams({configuration, customer, return_url:site}));
- if (session.livemode !== true || session.customer !== customer ||
+ if (session.livemode !== requireVipConfig().livemode || session.customer !== customer ||
      new URL(session.url).origin !== 'https://billing.stripe.com') throw Error('Unexpected portal response');
  return {url:session.url};
 }
@@ -39,26 +46,28 @@ export async function createVipCheckout(db:any,user:any,site:string){
  const {data:existing,error}=await db.from('qa_subscriptions').select('status').eq('user_id',user.id).eq('plan','vip_month');
  if(error)throw error;
  if(existing?.some((x:any)=>['active','trialing','past_due','incomplete'].includes(x.status)))throw Error('Předplatné již existuje');
+ const config=requireVipConfig();
  const separator=site.includes('?')?'&':'?';
- const params=new URLSearchParams({mode:'subscription','consent_collection[terms_of_service]':'required','line_items[0][price]':VIP_PRICE_ID,'line_items[0][quantity]':'1',client_reference_id:user.id,customer_email:user.email,success_url:site+separator+'editor_payment=success&session_id={CHECKOUT_SESSION_ID}',cancel_url:site+separator+'editor_payment=cancel','metadata[kind]':'vip_subscription','metadata[user_id]':user.id,'metadata[plan]':'vip_month','subscription_data[metadata][kind]':'vip_subscription','subscription_data[metadata][user_id]':user.id,'subscription_data[metadata][plan]':'vip_month'});
+ const params=new URLSearchParams({mode:'subscription','consent_collection[terms_of_service]':'required','line_items[0][price]':config.price,'line_items[0][quantity]':'1',client_reference_id:user.id,customer_email:user.email,success_url:site+separator+'editor_payment=success&session_id={CHECKOUT_SESSION_ID}',cancel_url:site+separator+'editor_payment=cancel','metadata[kind]':'vip_subscription','metadata[user_id]':user.id,'metadata[plan]':'vip_month','subscription_data[metadata][kind]':'vip_subscription','subscription_data[metadata][user_id]':user.id,'subscription_data[metadata][plan]':'vip_month'});
  const session=await vipStripe('checkout/sessions',params,'qa-vip-'+user.id+'-'+Math.floor(Date.now()/3600000));
- if(session.livemode!==true||session.mode!=='subscription'||!String(session.url).startsWith('https://checkout.stripe.com/'))throw Error('Unexpected checkout response');
- return {test_only:false,url:session.url,checkout_session_id:session.id};
+ if(session.livemode!==config.livemode||!config.sessionId.test(session.id)||session.mode!=='subscription'||!String(session.url).startsWith('https://checkout.stripe.com/'))throw Error('Unexpected checkout response');
+ return {test_only:!config.livemode,url:session.url,checkout_session_id:session.id};
 }
 export async function syncVipSubscription(db:any,id:string){
+ const config=requireVipConfig();
  if(!objectId(id,'sub_'))throw Error('Invalid subscription id');
  // Optimistic compare-and-swap prevents older concurrent requests from overwriting newer snapshots.
  for(let attempt=0;attempt<4;attempt++){
   const {data:old,error:readError}=await db.from('qa_subscriptions').select('user_id,plan,updated_at').eq('stripe_subscription_id',id).maybeSingle();
   if(readError)throw readError;
   const sub=await vipStripe('subscriptions/'+encodeURIComponent(id));
-  if(sub.livemode!==true||sub.metadata?.kind!=='vip_subscription')return null;
+  if(sub.livemode!==config.livemode||sub.metadata?.kind!=='vip_subscription')return null;
   let invoice=null,charge=null;
   if(sub.status==='active'&&objectId(sub.latest_invoice,'in_')){
    invoice=await vipStripe('invoices/'+encodeURIComponent(sub.latest_invoice));
    if(objectId(invoice.charge,'ch_'))charge=await vipStripe('charges/'+encodeURIComponent(invoice.charge));
   }
-  const row=vipSubscriptionState(sub,invoice,charge,VIP_PRICE_ID);
+  const row=vipSubscriptionState(sub,invoice,charge,config.price,Date.now(),config.livemode);
   if(!row)return null;
   if(old&&(old.user_id!==row.user_id||old.plan!==row.plan))throw Error('Subscription ownership conflict');
   const stamp=new Date(Math.max(Date.now(),old?Date.parse(old.updated_at)+1:0)).toISOString();
@@ -76,10 +85,11 @@ export async function syncVipSubscription(db:any,id:string){
  throw Error('Concurrent subscription update; retry');
 }
 export async function vipPurchaseStatus(db:any,uid:string,sessionId:string){
- if(!/^cs_live_[A-Za-z0-9]+$/.test(sessionId))return null;
+ const config=requireVipConfig();
+ if(!config.sessionId.test(sessionId))return null;
  const s=await vipStripe('checkout/sessions/'+encodeURIComponent(sessionId));
  if(s.metadata?.kind!=='vip_subscription')return null;
- if(s.livemode!==true||s.mode!=='subscription'||s.client_reference_id!==uid||s.metadata.user_id!==uid)throw Error('Přístup k relaci není povolen');
+ if(s.livemode!==config.livemode||s.mode!=='subscription'||s.client_reference_id!==uid||s.metadata.user_id!==uid)throw Error('Přístup k relaci není povolen');
  const id=objectId(s.subscription,'sub_');
  if(!id||s.payment_status!=='paid')return {state:'pending'};
  const row=await syncVipSubscription(db,id);
@@ -87,7 +97,7 @@ export async function vipPurchaseStatus(db:any,uid:string,sessionId:string){
  return row.status==='active'?{state:'active',expires_at:row.period_end}:{state:row.status==='canceled'?'revoked':'pending'};
 }
 export async function handleVipEvent(db:any,event:any){
- if(event.livemode!==true)return;
+ if(event.livemode!==requireVipConfig().livemode)return;
  const o=event.data?.object||{};
  let id:string|null=null;
  if(['customer.subscription.created','customer.subscription.updated','customer.subscription.deleted'].includes(event.type)){

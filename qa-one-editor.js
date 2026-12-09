@@ -70,11 +70,11 @@ function init(){
  ['objects','🐾 Postavy / Characters','Skutečně průhledné PNG/WebP lze vložit jako samostatné vrstvy.'],
  ['living','🧑 Lidé a tvorové','Fotografické předlohy mohou mít vlastní původní pozadí. Nejde automaticky o vyříznuté PNG.'],
  ['funny','👽 Funny šablony','Vyber scénu a pomocí „Použít v editoru“ ji přenes na hlavní plátno. Import zatím spojuje motiv do jednoho obrázku.'],
- ['image','🖼️ AI Image Studio','Local image preparation / Lokální příprava obrázků'],
- ['sound','🎧 AI Sound Studio','Local sound preparation / Lokální příprava zvuku'],
- ['voice','🎙️ AI Voice Studio','Voice preparation / Příprava hlasu'],
- ['video','🎞️ AI Video Studio','Shared timeline / Společná časová osa'],
- ['motion','🎬 AI Motion (foto)','Vlož fotografii, nastav pohyb a připrav realistickou AI animaci. Lokální náhled kamery je dostupný bez AI.'],
+ ['image','🖼️ Úprava fotografií / Photo editing','Local image preparation / Lokální příprava obrázků'],
+ ['sound','🎧 Úprava zvuku / Audio editing','Local sound preparation / Lokální příprava zvuku'],
+ ['voice','🎙️ Hlas a dabing / Voice and narration','Device speech preview and recording effects / Poslech hlasu a úprava nahrávek'],
+ ['video','🎞️ Úprava videa / Video editing','Shared timeline / Společná časová osa'],
+ ['motion','🎬 2D pohyb fotografie / 2D photo motion','Lokální pohyb kamery a 2D efekty. AI generování není připojeno. / Local camera motion and 2D effects. AI generation is not connected.'],
  ['editor','▶ Scéna / Scene','Uprav obsah na plátně, přidej text, počasí, vlastní PNG a exportuj.']
  ];
  const quickSwitch=document.createElement('div');quickSwitch.className='qaPhotoVideoSwitch';quickSwitch.setAttribute('role','group');quickSwitch.setAttribute('aria-label','Režim úprav / Editing mode');quickSwitch.innerHTML='<button type="button" data-quick-mode="image">🖼️ Foto úpravy</button><button type="button" data-quick-mode="video">🎞️ Video úpravy</button>';wrap.prepend(quickSwitch);const quickButtons=[...quickSwitch.querySelectorAll('button')];for(const b of quickButtons)b.onclick=()=>open(b.dataset.quickMode);

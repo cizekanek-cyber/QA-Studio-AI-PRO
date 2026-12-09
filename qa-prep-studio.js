@@ -1,11 +1,82 @@
 /* Local preparation studio — no network requests, AI credits, billing or cloud upload. */
 (()=>{'use strict';
-const t=(cz,en)=>{try{return localStorage.getItem('qa-studio-language')==='cs'?cz:en}catch{return en}};
+const t=(cz,en)=>window.QALocale?.text(cz,en)??(localStorage.getItem('qa-studio-language')==='cs'?cz:en);
 const tracks=['image','motion','voice','sound','effects','video'];
 const names={image:['Obrázky','Images'],motion:['Animace','Motion'],voice:['Hlas','Voice'],sound:['Hudba a zvuk','Music & sound'],effects:['Efekty','Effects'],video:['Video','Video']};
 const label=k=>t(...names[k]);
 const MAX=120;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number(v)||0));
+// Narration timing is independent of the selected real system voice.
+const qaEmotions=Object.freeze({
+ neutral:[1,1,1,1],happy:[1.07,1.10,1,0.82],sad:[0.86,0.92,0.85,1.25],
+ angry:[1.08,1.03,1,0.75],calm:[0.88,0.97,0.9,1.3],
+ excited:[1.13,1.12,1,0.72],serious:[0.94,0.95,1,1.12],surprised:[1.04,1.12,1,1.08]
+});
+function qaNarrationSegments(text,lang,emotion='neutral'){
+ const profile=qaEmotions[emotion]||qaEmotions.neutral,parts=[];
+ for(const paragraph of String(text).replace(/\r\n?/g,'\n').split(/\n+/)){
+  const content=paragraph.trim();if(!content)continue;
+  let sentences;
+  try{sentences=Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(content),x=>x.segment.trim()).filter(Boolean)}
+  catch{sentences=content.match(/[^.!?。！？]+[.!?。！？]*|[.!?。！？]+/gu)||[content]}
+  for(const sentence of sentences){
+   // Keep the original punctuation for the engine; split only long passages.
+   let rest=sentence.trim();
+   while(rest.length>220){
+    let cut=rest.lastIndexOf(' ',220);
+    if(cut<80)cut=rest.search(/[,;:、，；：]/u)>=80&&rest.search(/[,;:、，；：]/u)<220?rest.search(/[,;:、，；：]/u)+1:220;
+    const piece=rest.slice(0,cut).trim();if(piece)parts.push({text:piece,pause:Math.round(120*profile[3])});rest=rest.slice(cut).trim();
+   }
+   if(rest)parts.push({text:rest,pause:Math.round((/[!?！？][”"’']?$/u.test(rest)?320:250)*profile[3])});
+  }
+  if(parts.length)parts[parts.length-1].pause=Math.round(440*profile[3]);
+ }
+ if(parts.length)parts[parts.length-1].pause=0;
+ return parts;
+}
+function qaNarrationProsody(rate,pitch,emotion){
+ const v=qaEmotions[emotion]||qaEmotions.neutral;
+ return {rate:Math.max(.5,Math.min(2,rate*v[0])),pitch:Math.max(.5,Math.min(2,pitch*v[1])),volume:v[2]};
+}
+
+// Project archives are local, bounded and contain embedded media only.
+function qaProjectClipLength(track,duration,start=0,offset=0,requested=null){
+ const available=Math.min(MAX-start,track==='image'?MAX:duration-offset);
+ return Math.max(0,Math.min(available,requested===null?(track==='image'?5:available):requested));
+}
+function qaDecodeProject(data){
+ if(!data||data.version!==2||!Array.isArray(data.clips)||data.clips.length>24)throw Error('Invalid project archive');
+ let bytes=0;
+ const items=data.clips.map(c=>{
+  if(!c||!tracks.includes(c.track)||typeof c.source!=='string'||typeof c.name!=='string'||c.name.length>512)throw Error('Invalid project clip');
+  const match=c.source.match(/^data:((?:image\/(?:png|jpeg|webp)|video\/(?:mp4|webm)|audio\/(?:wav|wave|x-wav|mpeg|mp4|webm|ogg|aac|flac|x-m4a))(?:;codecs=[a-zA-Z0-9.,-]+)?);base64,([A-Za-z0-9+/=]+)$/i);
+  if(!match)throw Error('Unsupported embedded media');
+  const mime=match[1].toLowerCase(),family=c.track==='image'?'image':(['video','motion'].includes(c.track)?'video':'audio');
+  if(!mime.startsWith(family+'/'))throw Error('Media type mismatch');
+  const len=match[2].length;
+  if(bytes+len*.75>60*1024*1024+72)throw Error('Project exceeds media limit');
+  const raw=atob(match[2]);bytes+=raw.length;if(bytes>60*1024*1024)throw Error('Project exceeds media limit');
+  const payload=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)payload[i]=raw.charCodeAt(i);
+  if(!payload.length)throw Error('Empty media');
+  if(![c.start,c.offset,c.len,c.volume].every(Number.isFinite)||c.start<0||c.start>=MAX||c.offset<0||c.len<=0||c.start+c.len>MAX+.001||c.volume<0||c.volume>1)throw Error('Invalid timeline positions');
+  return {track:c.track,name:c.name,file:new Blob([payload],{type:mime}),start:c.start,offset:c.offset,len:c.len,volume:c.volume};
+ });
+ return {items,text:typeof data.voice?.text==='string'?data.voice.text.slice(0,1500):'',prompt:typeof data.prompt==='string'?data.prompt.slice(0,2000):''};
+}
+
+// Single-video narration export timing. Do not silently crop narration.
+function qaDubTiming(videoSeconds,voiceSeconds,fit){
+ if(!Number.isFinite(videoSeconds)||!Number.isFinite(voiceSeconds)||videoSeconds<=0||videoSeconds>120||voiceSeconds<=0||voiceSeconds>120)throw Error('duration');
+ const rate=fit?voiceSeconds/videoSeconds:1;
+ if(rate<.5||rate>2||voiceSeconds/rate>videoSeconds+.1)throw Error('fit');
+ return {duration:videoSeconds,rate};
+}
+function qaDubSize(width,height){
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<2||height<2)throw Error('dimensions');
+ const scale=Math.min(1,1280/Math.max(width,height));
+ return [Math.max(2,Math.floor(width*scale/2)*2),Math.max(2,Math.floor(height*scale/2)*2)];
+}
+
 // Local pitch/tempo processing. Align overlapping speech segments to reduce
 // phase cancellation and avoid the metallic sound of unaligned grains.
 function voiceDSP(input,sourceRate,semitones,tempo,effect,amount,volume,extra={}){
@@ -126,12 +197,12 @@ function mount(){
  for(const section of ['qpVoice','qpVideo'])for(const p of q(section).querySelectorAll('p[data-cs][data-en]'))help.append(p);
  const presetLabel=q('qpVoicePreset').parentElement;presetLabel.hidden=true;
  const voiceComposer=document.createElement('div');voiceComposer.className='qpVoiceComposer';
- const voiceComposerHeading=document.createElement('strong');voiceComposerHeading.textContent='Text · hlas · nahrávka / Text · voice · recording';
+ const voiceComposerHeading=document.createElement('strong');voiceComposerHeading.dataset.cs='Dabing a hlas';voiceComposerHeading.dataset.en='Voiceover and voice';
  const voiceComposerRow=document.createElement('div');voiceComposerRow.className='qpVoiceComposerRow';
  const speechInput=q('qpSpeech');speechInput.rows=1;speechInput.placeholder='Napiš text pro dabing / Enter voiceover text';
  speechInput.style.cssText='width:100%;min-height:42px;height:42px;resize:vertical;box-sizing:border-box';
  const voiceControls=document.createElement('details');voiceControls.className='qpVoiceAdvanced';
- const voiceControlsSummary=document.createElement('summary');voiceControlsSummary.textContent='Další nastavení hlasu / Voice settings';
+ const voiceControlsSummary=document.createElement('summary');voiceControlsSummary.dataset.cs='Nastavení hlasu';voiceControlsSummary.dataset.en='Voice settings';
  voiceControls.append(voiceControlsSummary,q('qpVoiceChoice').parentElement.parentElement);
  const speechField=speechInput.parentElement;
  voiceComposerRow.append(speechField);
@@ -142,13 +213,32 @@ function mount(){
  const sourceLang=document.createElement('select'),targetLang=document.createElement('select');
  for(const [code,label] of [['cs','Čeština'],['en','English'],['de','Deutsch'],['es','Español'],['fr','Français'],['it','Italiano'],['pl','Polski'],['uk','Українська'],['ru','Русский']]){for(const select of [sourceLang,targetLang]){const opt=document.createElement('option');opt.value=code;opt.textContent=label;select.append(opt)}}
  sourceLang.value='cs';targetLang.value='en';sourceLang.setAttribute('aria-label','Jazyk textu / Source language');targetLang.setAttribute('aria-label','Jazyk překladu / Target language');
- const translateButton=document.createElement('button');translateButton.type='button';translateButton.textContent='Přeložit / Translate';
+ const translateButton=document.createElement('button');translateButton.type='button';translateButton.dataset.cs='Přeložit';translateButton.dataset.en='Translate';
  const translateStatus=document.createElement('span');translateStatus.setAttribute('role','status');
  const translatedPreview=document.createElement('div');translatedPreview.hidden=true;translatedPreview.style.cssText='padding:8px;border-radius:8px;border:1px solid #9995;white-space:pre-wrap';
- const useTranslation=document.createElement('button');useTranslation.type='button';useTranslation.textContent='Použít překlad pro hlas / Use for voice';useTranslation.hidden=true;
- translateButton.onclick=async()=>{const input=speechInput.value.trim();if(!input){translateStatus.textContent='Nejdřív napiš text.';return}if(new TextEncoder().encode(input).length>480){translateStatus.textContent='Překlad podporuje najednou nejvýše 480 bajtů textu.';return}if(sourceLang.value===targetLang.value){translateStatus.textContent='Vyber dva různé jazyky.';return}translateButton.disabled=true;translateStatus.textContent='Překládám…';translatedPreview.hidden=true;useTranslation.hidden=true;try{const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(input)+'&langpair='+encodeURIComponent(sourceLang.value+'|'+targetLang.value);const response=await fetch(url);if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(data.responseStatus!==200||data.quotaFinished||!data.responseData?.translatedText)throw Error(data.responseDetails||'Překlad není dostupný');const result=data.responseData.translatedText;translatedPreview.textContent=result;translatedPreview.hidden=false;useTranslation.hidden=false;useTranslation.onclick=()=>{speechInput.value=result;speechInput.dispatchEvent(new Event('input',{bubbles:true}));const voices=Array.from(q('qpVoiceChoice').options);const matching=voices.findIndex(o=>o.textContent.toLowerCase().includes(targetLang.value.toLowerCase()+'-'));if(matching>=0)q('qpVoiceChoice').selectedIndex=matching;translateStatus.textContent='Překlad připraven pro hlas.'};translateStatus.textContent='Překlad hotový.'}catch(error){translateStatus.textContent='Překlad selhal: '+error.message}finally{translateButton.disabled=false}};
+ const useTranslation=document.createElement('button');useTranslation.type='button';useTranslation.dataset.cs='Použít překlad';useTranslation.dataset.en='Use translation';useTranslation.hidden=true;
+ translateButton.onclick=async()=>{const input=speechInput.value.trim();if(!input){translateStatus.textContent='Nejdřív napiš text.';return}if(new TextEncoder().encode(input).length>480){translateStatus.textContent='Překlad podporuje najednou nejvýše 480 bajtů textu.';return}if(sourceLang.value===targetLang.value){translateStatus.textContent='Vyber dva různé jazyky.';return}translateButton.disabled=true;translateStatus.textContent='Překládám…';translatedPreview.hidden=true;useTranslation.hidden=true;try{const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(input)+'&langpair='+encodeURIComponent(sourceLang.value+'|'+targetLang.value);const response=await fetch(url);if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();if(data.responseStatus!==200||data.quotaFinished||!data.responseData?.translatedText)throw Error(data.responseDetails||'Překlad není dostupný');const result=data.responseData.translatedText;translatedPreview.textContent=result;translatedPreview.hidden=false;useTranslation.hidden=false;useTranslation.onclick=()=>{speechInput.value=result;speechInput.dispatchEvent(new Event('input',{bubbles:true}));const voices=Array.from(q('qpVoiceChoice').options);if(voiceLanguages.includes(targetLang.value)){speechLanguage.value=targetLang.value;document.getElementById('qpSpeechLanguage').dispatchEvent(new Event('change'));}translateStatus.textContent='Překlad připraven pro hlas.'};translateStatus.textContent='Překlad hotový.'}catch(error){translateStatus.textContent='Překlad selhal: '+error.message}finally{translateButton.disabled=false}};
  translateRow.append(sourceLang,targetLang,translateButton,translateStatus);
  voiceComposer.append(translateRow,translatedPreview,useTranslation);
+
+ const voiceLanguages=['en','cs','de','fr','es','it','pl','pt','ru','uk','nl','ro','ja','zh','hi'];
+ const voiceStyles=[['documentary','Dokumentární vypravěč','Documentary narrator',.88,1],['calm','Klidný a uklidňující','Calm and soothing',.82,.97],['natural','Přirozený konverzační','Natural conversation',1,1],['warm','Hřejivý empatický','Warm and empathetic',.92,1.02],['commercial','Profesionální reklama','Professional commercial',1.04,1],['fairytale','Pohádkový vypravěč','Fairytale narrator',.88,1.05],['social','Energický pro sociální sítě','Energetic social media',1.08,1.04]];
+ const voiceSelectors=document.createElement('div');voiceSelectors.className='qpGrid';voiceSelectors.style.cssText='width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px';
+ function voiceField(id,cs,en,select){const l=document.createElement('label'),s=document.createElement('span');s.dataset.cs=cs;s.dataset.en=en;s.textContent=t(cs,en);l.append(s,select);select.id=id;voiceSelectors.append(l);}
+ const speechLanguage=document.createElement('select'),speechGender=document.createElement('select'),speechStyle=document.createElement('select'),speechEmotion=document.createElement('select');
+ for(const code of voiceLanguages){let title=code;try{title=new Intl.DisplayNames([code],{type:'language'}).of(code)}catch{}speechLanguage.add(new Option(title,code))}
+ speechLanguage.value=voiceLanguages.includes(localStorage.getItem('qa-studio-language'))?localStorage.getItem('qa-studio-language'):'en';
+ for(const [id,cs,en] of [['any','Všechny dostupné hlasy','All available voices'],['female','Ženský hlas','Female voice'],['male','Mužský hlas','Male voice'],['unknown','Neurčený typ hlasu','Unspecified voice type']]){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;speechGender.add(o)}
+ for(const [id,cs,en] of voiceStyles){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;speechStyle.add(o)}
+ voiceField('qpSpeechLanguage','Jazyk dabingu','Narration language',speechLanguage);
+ voiceField('qpSpeechGender','Typ hlasu','Voice type',speechGender);
+ voiceField('qpSpeechStyle','Styl vyprávění','Narration style',speechStyle);
+ for(const [id,cs,en] of [['neutral','Normální','Neutral'],['happy','Veselý','Happy'],['sad','Smutný','Sad'],['angry','Naštvaný','Angry'],['calm','Uklidňující','Soothing'],['excited','Nadšený','Excited'],['serious','Vážný','Serious'],['surprised','Překvapený','Surprised']]){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;speechEmotion.add(o)}
+ voiceField('qpSpeechEmotion','Emoce hlasu','Voice emotion',speechEmotion);
+ const deviceVoice=voiceControls.querySelector('#qpVoiceChoice');const deviceLabel=deviceVoice.parentElement;voiceSelectors.append(deviceLabel);voiceComposerRow.after(voiceSelectors);
+ const voiceNotice=document.createElement('p');voiceNotice.id='qpSpeechAvailability';voiceNotice.setAttribute('role','status');voiceSelectors.after(voiceNotice);
+ const styleNote=document.createElement('p');styleNote.dataset.cs='Styly a emoce upravují tempo, výšku a pauzy hlasu zařízení. Jde o přibližný výraz, nikoli hlasy herců nebo neuronový emocionální dabing. Poslech není zvuková stopa ke stažení.';styleNote.dataset.en='Styles and emotions adjust the pace, pitch and pauses of a device voice. These are approximate expressions, not actor voices or neural emotional speech. Preview is not a downloadable audio track.';voiceNotice.after(styleNote);
+
 
  q('qpVoice').prepend(voiceComposer);
  const voiceComposerStyle=document.createElement('style');voiceComposerStyle.textContent='.qpVoiceComposer{display:grid;gap:8px;padding:12px;border:1px solid rgba(160,110,220,.45);border-radius:14px;background:rgba(110,65,170,.07)}.qpVoiceComposerRow label{display:block;width:100%}.qpVoiceComposerActions{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.qpVoiceComposerActions>.qpActions{display:flex;flex-wrap:wrap;gap:6px}.qpVoiceComposerActions>label{min-width:170px;flex:1}.qpVoiceComposerActions button{min-height:38px}.qpVoiceAdvanced{margin-top:4px}@media(max-width:600px){.qpVoiceComposer{padding:9px}.qpVoiceComposerActions{display:grid;grid-template-columns:1fr 1fr}.qpVoiceComposerActions>label{grid-column:1/-1}.qpVoiceComposerActions>.qpActions{grid-column:1/-1}}';root.append(voiceComposerStyle);
@@ -212,7 +302,17 @@ const status=(a,b)=>{q('qpStatus').textContent=t(a,b)};
 #qaInlineLibrary h2{font-size:23px!important;letter-spacing:-.4px}
 #qaInlineLibrary [data-categories] button{border-radius:10px!important;border:1px solid #d5a04c!important;box-shadow:0 0 5px #c38a3633!important}
 `;document.head.append(qaApprovedStyle);
-const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.textContent='Uložit plán projektu';qaSavePlan.onclick=async()=>{try{const data=plan();data.version=2;data.note='Embedded timeline media; editable scene layers not included.';const snapshot=clips.slice();if(snapshot.reduce((n,c)=>n+c.file.size,0)>60*1024*1024){status('Projekt je příliš velký pro uložení JSON.','Project too large for JSON save.');return}data.clips=await Promise.all(snapshot.map(async c=>{const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(c.file)});return {track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume,source}}));download(new Blob([JSON.stringify(data)],{type:'application/json'}),'qa-project.json');status('Projekt uložen.','Project saved.')}catch{status('Projekt nelze uložit.','Cannot save project.')}};const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.textContent='Scéna a uložení';qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');qaApprovedActions.append(qaSavePlan,qaExportScene);fold.after(qaApprovedActions);const saveFold=document.createElement('details');saveFold.className='qpTimelineFold';const saveSummary=document.createElement('summary');saveSummary.textContent='Uložení a projekt';saveFold.append(saveSummary);qaApprovedActions.before(saveFold);saveFold.append(qaApprovedActions);const compactStyle=document.createElement('style');compactStyle.textContent='#qaPrepStudio .qpTimelineFold{padding:5px!important;margin:3px 0!important}#qaPrepStudio details>summary{cursor:pointer;padding:5px!important;font-size:13px!important}#qaPrepStudio .qaProjectActions button{min-height:32px!important;padding:5px!important;font-size:12px!important}#qaUnderVideoTools button{padding:6px 8px!important;font-size:13px!important;min-height:34px!important}#qaUnderVideoTools{gap:5px!important}';document.head.append(compactStyle);
+const qaApprovedActions=document.createElement('div');qaApprovedActions.className='qaProjectActions';const qaSavePlan=document.createElement('button');qaSavePlan.type='button';qaSavePlan.dataset.cs='Uložit projekt s médii';qaSavePlan.dataset.en='Save project with media';qaSavePlan.textContent=t(qaSavePlan.dataset.cs,qaSavePlan.dataset.en);qaSavePlan.onclick=async()=>{try{const data=plan();data.version=2;data.note='Embedded timeline media; editable scene layers not included.';const snapshot=clips.slice();if(snapshot.some(c=>!c.ready)){status('Média se ještě načítají.','Media are still loading.');return}if(snapshot.reduce((n,c)=>n+c.file.size,0)>60*1024*1024){status('Projekt je příliš velký pro uložení JSON.','Project too large for JSON save.');return}data.clips=await Promise.all(snapshot.map(async c=>{const source=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(c.file)});return {track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume,source}}));download(new Blob([JSON.stringify(data)],{type:'application/json'}),'qa-project.json');status('Projekt uložen.','Project saved.')}catch{status('Projekt nelze uložit.','Cannot save project.')}};const qaExportScene=document.createElement('button');qaExportScene.type='button';qaExportScene.dataset.cs='Otevřít scénový editor';qaExportScene.dataset.en='Open scene editor';qaExportScene.textContent=t(qaExportScene.dataset.cs,qaExportScene.dataset.en);qaExportScene.onclick=()=>window.qaOpenEditorMode?.('editor');const qaOpenProject=document.createElement('button');qaOpenProject.type='button';qaOpenProject.id='qaOpenProject';qaOpenProject.dataset.cs='Načíst projekt';qaOpenProject.dataset.en='Open project';qaOpenProject.textContent=t(qaOpenProject.dataset.cs,qaOpenProject.dataset.en);
+const qaProjectInput=document.createElement('input');qaProjectInput.id='qaProjectInput';qaProjectInput.type='file';qaProjectInput.accept='.json,application/json';qaProjectInput.hidden=true;qaOpenProject.onclick=()=>qaProjectInput.click();
+qaProjectInput.onchange=async()=>{const file=qaProjectInput.files?.[0];qaProjectInput.value='';if(!file)return;if(file.size>84*1024*1024){status('Projekt je příliš velký.','Project is too large.');return}qaOpenProject.disabled=true;try{
+ const data=qaDecodeProject(JSON.parse(await file.text()));if(qaRestoreClipsRunning){status('Původní projekt se ještě načítá.','Existing project is still loading.');return}
+ if(clips.length&&!window.confirm(t('Nahradit aktuální časovou osu uloženým projektem?','Replace the current timeline with the saved project?')))return;
+ if(await window.qaCheckEditorAccess?.()!==true)return;
+ stop();stopSound();cancelVoice();for(const c of clips){c.el.pause?.();URL.revokeObjectURL(c.url)}clips=[];position=0;visualId=null;
+ for(const c of data.items){const item=addFile(c.track,c.file,c.name,undefined,c.start);if(item){item.offset=c.offset;item.volume=c.volume;item.qaSavedLen=c.len;}}
+ q('qpSpeech').value=data.text;q('qpPrompt').value=data.prompt;fold.open=true;toolFold.open=true;render();qaScheduleClipsSave();status('Projekt načten. Média se připravují.','Project loaded. Preparing media.');
+ }catch(err){console.warn('Project import failed',err);status('Neplatný nebo nepodporovaný projekt.','Invalid or unsupported project.')}finally{qaOpenProject.disabled=false}};
+qaApprovedActions.append(qaSavePlan,qaOpenProject,qaProjectInput,qaExportScene);fold.after(qaApprovedActions);const saveFold=document.createElement('details');saveFold.className='qpTimelineFold';const saveSummary=document.createElement('summary');saveSummary.textContent='Uložení a projekt';saveFold.append(saveSummary);qaApprovedActions.before(saveFold);saveFold.append(qaApprovedActions);const compactStyle=document.createElement('style');compactStyle.textContent='#qaPrepStudio .qpTimelineFold{padding:5px!important;margin:3px 0!important}#qaPrepStudio details>summary{cursor:pointer;padding:5px!important;font-size:13px!important}#qaPrepStudio .qaProjectActions button{min-height:32px!important;padding:5px!important;font-size:12px!important}#qaUnderVideoTools button{padding:6px 8px!important;font-size:13px!important;min-height:34px!important}#qaUnderVideoTools{gap:5px!important}';document.head.append(compactStyle);
 
 const qaActualSideRow=document.createElement('div');qaActualSideRow.className='qaActualSideRow';
 const qaLeftRail=document.createElement('div'),qaRightRail=document.createElement('div');qaLeftRail.className=qaRightRail.className='qaActualRail';qaLeftRail.classList.add('qaLeftRail');qaRightRail.classList.add('qaRightRail');
@@ -240,7 +340,7 @@ qaTopTools.append(qaLeftRail,qaRightRail);
  ['living','♧ Postavy'],['editor','▤ Vrstvy'],['funny','✦ Efekty']
  ];
  for(const [mode,label] of qaModeOptions){
-  const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.mediaMode=mode;
+  const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.cs=label;button.dataset.en=({image:'▧ Photo',video:'▶ Video',voice:'🎙 Voice',sound:'♫ Sound',backgrounds:'▧ Backgrounds',objects:'♙ Objects',motion:'✧ Motion',living:'♧ Characters',editor:'▤ Layers',funny:'✦ Effects'})[mode];button.dataset.mediaMode=mode;
   button.setAttribute('aria-pressed',String(mode==='image'));
   button.onclick=()=>{
    // Keep the user in the same editor; existing access checks remain in force.
@@ -507,7 +607,7 @@ const qaUnifiedModeStyle=document.createElement('style');qaUnifiedModeStyle.text
 `;document.head.append(qaUnifiedModeStyle);
 function qaArtIcons(){const art={image:'hero',backgrounds:'fantasypozadi',objects:'zvirata',living:'postavy',funny:'fantasytvorove',motion:'fantasytvorove',video:'hero',editor:'fantasypozadi',voice:'lide',sound:'hero'};for(const button of workspace.querySelectorAll('[data-qa-rail]')){const k=button.dataset.tool||button.dataset.qaEditorMode;button.style.setProperty('--qa-art',"url('./assets/branding/"+(art[k]||'hero')+".webp')")}}
 new MutationObserver(qaArtIcons).observe(qaLeftRail,{childList:true});new MutationObserver(qaArtIcons).observe(qaRightRail,{childList:true});qaArtIcons();
-function qaPlaceTools(){const sceneCanvas=document.getElementById('qslCanvas');const mode=document.getElementById('qaSceneLib')?.dataset.qaEditorMode;const sceneMode=!stage.classList.contains('qaLocalVideoPreview')&&['editor','backgrounds','objects','living','funny'].includes(mode);if(sceneCanvas){if(!sceneCanvas.qaOriginalSlot){const slot=document.createComment('Original scene canvas position');sceneCanvas.before(slot);sceneCanvas.qaOriginalSlot=slot;}if(sceneMode){if(sceneCanvas.parentElement!==stage)stage.insertBefore(sceneCanvas,previewNode);if(!stage.qaSceneVisibility){stage.qaSceneVisibility=[previewNode.style.display,videoNode.style.display];}previewNode.style.display='none';videoNode.style.display='none';}else{if(sceneCanvas.parentElement===stage)sceneCanvas.qaOriginalSlot.after(sceneCanvas);if(stage.qaSceneVisibility){[previewNode.style.display,videoNode.style.display]=stage.qaSceneVisibility;delete stage.qaSceneVisibility;}}}for(const control of [q('qpStatus'),help,prompt,saveFold,fold]){if(control&&control.parentElement!==panel)panel.prepend(control)}const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]')){const key=button.dataset.tool||button.dataset.qaEditorMode;if(key)button.setAttribute('aria-pressed',String(key===selected));}for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
+function qaPlaceTools(){const sceneCanvas=document.getElementById('qslCanvas');const mode=document.getElementById('qaSceneLib')?.dataset.qaEditorMode;const sceneMode=!stage.classList.contains('qaLocalVideoPreview')&&['editor','backgrounds','objects','living','funny'].includes(mode);stage.dataset.qaSurface=sceneMode?'scene':'media';if(sceneCanvas){if(!sceneCanvas.qaOriginalSlot){const slot=document.createComment('Original scene canvas position');sceneCanvas.before(slot);sceneCanvas.qaOriginalSlot=slot;}if(sceneMode){if(sceneCanvas.parentElement!==stage)stage.insertBefore(sceneCanvas,previewNode);if(!stage.qaSceneVisibility){stage.qaSceneVisibility=[previewNode.style.display,videoNode.style.display];}previewNode.style.display='none';videoNode.style.display='none';}else{if(sceneCanvas.parentElement===stage)sceneCanvas.qaOriginalSlot.after(sceneCanvas);if(stage.qaSceneVisibility){[previewNode.style.display,videoNode.style.display]=stage.qaSceneVisibility;delete stage.qaSceneVisibility;}}}for(const control of [fold,saveFold,prompt,help,q('qpStatus')]){if(control&&control.parentElement!==qaCompactSettings)qaCompactSettings.append(control)}const scene=document.getElementById('qaSceneLib');const selected=scene?.dataset.qaEditorMode||'image';for(const button of workspace.querySelectorAll('[data-qa-rail]')){const key=button.dataset.tool||button.dataset.qaEditorMode;if(key)button.setAttribute('aria-pressed',String(key===selected));}for(const node of [...dock.children]){if(node===root)continue;if(node.matches('[data-qu-drawer],#qaMotionStudio'))panel.append(node)}const motion=document.getElementById('qaMotionStudio');if(motion&&motion!==root&&!panel.contains(motion))panel.append(motion);const three=document.getElementById('qa3DPanel');if(three&&!panel.contains(three))panel.append(three);}
 // Keep direct media import within the shared editor and use existing access checks.
 const qaImportRow=document.createElement('div');
 qaImportRow.className='qpActions qaDirectImport';
@@ -525,7 +625,7 @@ qaBrandPlaceholder.setAttribute('aria-label','QA Studio AI PRO – logo editoru'
 qaBrandPlaceholder.innerHTML='<span class="qaBrandMark" aria-hidden="true"><svg viewBox="0 0 100 100" width="72" height="72" role="presentation"><path d="M50 8 L92 90 H72 L50 46 L28 90 H8 Z" fill="#eac77f"/><path d="M50 61 L64 90 H36 Z" fill="#eac77f"/></svg></span><strong>QA STUDIO <em>AI PRO</em></strong><small>CREATE · EDIT · ANIMATE</small>';
 stage.prepend(qaBrandPlaceholder);
 const qaBackground=document.createElement('img');qaBackground.className='qaPersistentBackground';qaBackground.alt='Vložené pozadí';qaBackground.hidden=true;stage.prepend(qaBackground);
-const qaReplace=document.createElement('button');qaReplace.type='button';qaReplace.className='qaReplaceBackground';qaReplace.textContent='Změnit pozadí';qaReplace.hidden=true;qaReplace.onclick=()=>qaImportInput.click();qaImportRow.after(qaReplace);
+const qaReplace=document.createElement('button');qaReplace.type='button';qaReplace.className='qaReplaceBackground';qaReplace.dataset.cs='Změnit pozadí';qaReplace.dataset.en='Change background';qaReplace.textContent=t(qaReplace.dataset.cs,qaReplace.dataset.en);qaReplace.hidden=true;qaReplace.onclick=()=>qaImportInput.click();qaImportRow.after(qaReplace);
 let qaBackgroundUrl=null,qaCurrentBackground=null;
 const qaProjectDB=()=>new Promise((resolve,reject)=>{if(!window.indexedDB){reject(new Error('IndexedDB unavailable'));return;}const req=indexedDB.open('qa-studio-local-project',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('media'))req.result.createObjectStore('media');};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
 async function qaSaveBackground(file){const db=await qaProjectDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').put(file,'background');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
@@ -555,7 +655,7 @@ window.addEventListener('qa:insert-cutout',event=>{
  image.addEventListener('dblclick',()=>{image.remove();URL.revokeObjectURL(url)});
  status('PNG vloženo. Tažením jej přemístíš; dvojklik odstraní.','PNG inserted. Drag to move; double-click to remove.');
 });
-const qaDownloadBackground=document.createElement('button');qaDownloadBackground.type='button';qaDownloadBackground.className='qaReplaceBackground';qaDownloadBackground.textContent='Stáhnout obrázek';qaDownloadBackground.hidden=true;qaDownloadBackground.onclick=()=>{if(!qaCurrentBackground)return;const url=URL.createObjectURL(qaCurrentBackground);const link=document.createElement('a');link.href=url;link.download='QA-Studio-pozadi.'+(qaCurrentBackground.type==='image/png'?'png':qaCurrentBackground.type==='image/webp'?'webp':'jpg');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
+const qaDownloadBackground=document.createElement('button');qaDownloadBackground.type='button';qaDownloadBackground.className='qaReplaceBackground';qaDownloadBackground.dataset.cs='Stáhnout obrázek';qaDownloadBackground.dataset.en='Download image';qaDownloadBackground.textContent=t(qaDownloadBackground.dataset.cs,qaDownloadBackground.dataset.en);qaDownloadBackground.hidden=true;qaDownloadBackground.onclick=()=>{if(!qaCurrentBackground)return;const url=URL.createObjectURL(qaCurrentBackground);const link=document.createElement('a');link.href=url;link.download='QA-Studio-pozadi.'+(qaCurrentBackground.type==='image/png'?'png':qaCurrentBackground.type==='image/webp'?'webp':'jpg');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);};
 qaReplace.after(qaDownloadBackground);
 const qaOriginalSetBackground=qaSetBackground;
 qaSetBackground=function(file,persist=true){
@@ -567,7 +667,7 @@ qaRestoreBackground();qaRestoreClips();
 
 const transport=q('qpPlay').parentElement;transport.classList.add('qaCompactTransport');const scrub=q('qpSeek').parentElement;stage.after(transport);qaActualSideRow.append(scrub);scrub.classList.add('qaCompactScrub');
 for(const [id,symbol] of [['qpPlay','▶'],['qpPause','■']]){const button=q(id);button.setAttribute('aria-label',button.textContent);button.title=button.textContent;button.classList.add('qaTransportIcon');button.dataset.symbol=symbol;}
-const toolFold=document.createElement('details');toolFold.className='qaSelectedToolFold';const toolSummary=document.createElement('summary');toolSummary.textContent='Nástroje / Tools';toolFold.append(toolSummary);panel.before(toolFold);toolFold.append(panel);
+const toolFold=document.createElement('details');toolFold.className='qaSelectedToolFold';const toolSummary=document.createElement('summary');toolSummary.dataset.cs='Nástroje';toolSummary.dataset.en='Tools';toolFold.append(toolSummary);panel.before(toolFold);toolFold.append(panel);
 for(const d of [fold,saveFold,prompt,help]){d.open=false;d.addEventListener('toggle',()=>{if(d.open)for(const other of [fold,saveFold,prompt,help])if(other!==d)other.open=false;});}
 window.addEventListener('qa:motion-mode',e=>{toolFold.open=e.detail!=='locked';});
 function qaPlainRailIcons(){const icons={image:'▧',backgrounds:'▤',objects:'◇',living:'♧',funny:'☺',motion:'↗',video:'▸',editor:'✎',voice:'♩',sound:'♫'};for(const b of workspace.querySelectorAll('[data-qa-rail]')){const key=b.dataset.tool||b.dataset.qaEditorMode;const label=b.textContent.trim();if(label){b.title=label;b.setAttribute('aria-label',label)}b.dataset.plainIcon=icons[key]||'⋯';}}
@@ -576,7 +676,7 @@ qaPlainRailIcons();new MutationObserver(qaPlainRailIcons).observe(tools,{childLi
 const qaImage=q('qpImage');
 if(qaImage&&!qaImage.querySelector('.qaImageTabs')){
  const tabs=document.createElement('div');tabs.className='qaImageTabs';
- const specs=[['qpImageFile','Soubor'],['qpImageCanvas','Náhled'],['qpBright','Jas'],['qpContrast','Kontrast'],['qpSat','Sytost'],['qpRotate','Otočení'],['qpRatio','Formát']];
+ const specs=[['qpImageFile','Soubor'],['qpBright','Jas'],['qpContrast','Kontrast'],['qpSat','Sytost'],['qpRotate','Otočení'],['qpRatio','Formát']];
  for(const [id,title] of specs){
   const el=q(id);if(!el)continue;
   const item=id==='qpImageCanvas'?el:el.closest('label');
@@ -588,7 +688,7 @@ if(qaImage&&!qaImage.querySelector('.qaImageTabs')){
  }
  const actions=qaImage.querySelector('.qpActions');
  if(actions){const tab=document.createElement('details');tab.className='qaImageTab';const head=document.createElement('summary');head.textContent='Akce';tab.append(head,actions);tabs.append(tab);tab.addEventListener('toggle',()=>{if(tab.open)for(const other of tabs.querySelectorAll('details'))if(other!==tab)other.open=false;});}
- qaImage.prepend(tabs);
+ qaImage.prepend(tabs);stage.append(q('qpImageCanvas'));
 }
 const compactFinal=document.createElement('style');compactFinal.textContent=`
 #qaPrepStudio .qaActualSideRow{grid-template-columns:clamp(32px,7vw,40px) minmax(0,1fr) clamp(32px,7vw,40px)!important;gap:3px!important}
@@ -652,7 +752,7 @@ const compactFinal=document.createElement('style');compactFinal.textContent=`
 `;document.head.append(compactFinal);
 new MutationObserver(qaPlaceTools).observe(dock,{childList:true});new MutationObserver(qaPlaceTools).observe(workspace,{childList:true});new MutationObserver(qaPlaceTools).observe(tools,{childList:true});window.addEventListener('qa:motion-mode',()=>{const three=document.getElementById('qa3DPanel');if(three)three.hidden=true;qaPlaceTools()});qaPlaceTools();
 const cv=q('qpImageCanvas'),cx=cv.getContext('2d'),preview=q('qpPreview'),px=preview.getContext('2d'),player=q('qpPlayer');
- function redraw(){if(!image)return;const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
+ function redraw(){if(!image)return;if(document.getElementById('qaSceneLib')?.dataset.qaEditorMode==='image'){stage.classList.add('qaImageEditing');}const rotate=Number(q('qpRotate').value),swap=rotate%180!==0;let w=swap?image.naturalHeight:image.naturalWidth,h=swap?image.naturalWidth:image.naturalHeight;let ratio=q('qpRatio').value;if(ratio!=='original'){const [a,b]=ratio.split(':').map(Number);if(w/h>a/b)w=h*a/b;else h=w*b/a}const s=Math.min(1,1920/Math.max(w,h));cv.width=Math.max(1,Math.round(w*s));cv.height=Math.max(1,Math.round(h*s));cx.save();cx.translate(cv.width/2,cv.height/2);cx.rotate(rotate*Math.PI/180);cx.filter='brightness('+q('qpBright').value+'%) contrast('+q('qpContrast').value+'%) saturate('+q('qpSat').value+'%)';const scale=Math.max(cv.width/(swap?image.naturalHeight:image.naturalWidth),cv.height/(swap?image.naturalWidth:image.naturalHeight));cx.drawImage(image,-image.naturalWidth*scale/2,-image.naturalHeight*scale/2,image.naturalWidth*scale,image.naturalHeight*scale);cx.restore()}
  let imgSeq=0;
  function loadImage(blob){const seq=++imgSeq,url=URL.createObjectURL(blob),im=new Image();im.onload=()=>{URL.revokeObjectURL(url);if(seq!==imgSeq)return;if(im.naturalWidth*im.naturalHeight>40000000){status('Obrázek je příliš velký.','Image too large.');return}image=im;redraw();status('Obrázek připraven.','Image ready.')};im.onerror=()=>{URL.revokeObjectURL(url);status('Obrázek nelze otevřít.','Cannot open image.')};im.src=url}
  q('qpImageFile').onchange=()=>{const f=q('qpImageFile').files[0];if(f&&f.size<=20*1024*1024&&/^image\/(png|jpeg|webp)$/.test(f.type)){loadImage(f);qaSetBackground(f);}else if(f)status('Použij PNG, JPG nebo WebP do 20 MB.','Use PNG, JPG or WebP up to 20 MB.')};
@@ -669,10 +769,15 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  function stopSound(){soundSeq++;if(soundNode)try{soundNode.stop()}catch{}soundNode=null}
  q('qpSoundPlay').onclick=async()=>{stopSound();const seq=soundSeq;try{const ac=getAudio();await ac.resume();if(seq!==soundSeq)return;const s=soundBuffer(),b=ac.createBuffer(1,s.data.length,s.rate);b.copyToChannel(s.data,0);soundNode=ac.createBufferSource();soundNode.buffer=b;soundNode.connect(ac.destination);soundNode.start()}catch{status('Zvukový náhled není dostupný.','Audio preview unavailable.')}};
  q('qpSoundStop').onclick=stopSound;q('qpSoundSave').onclick=()=>download(wav(soundBuffer()),'qa-prepared-sound.wav');q('qpSoundClip').onclick=()=>{const s=soundBuffer();addFile(sourceAudio?'sound':'effects',wav(s),'Sound.wav',s.len)};
- function voices(){const sel=q('qpVoiceChoice'),old=sel.value;voiceList=(window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService);sel.replaceChildren();for(let i=0;i<voiceList.length;i++){const o=document.createElement('option');o.value=i;o.textContent=voiceList[i].name+' · '+voiceList[i].lang;sel.append(o)}if(old&&Number(old)<voiceList.length)sel.value=old}
- function cancelVoice(){window.speechSynthesis?.cancel()}
- if(window.speechSynthesis){voices();window.speechSynthesis.addEventListener?.('voiceschanged',voices)}
- q('qpSpeak').onclick=()=>{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance||!voiceList.length){status('Hlas zařízení není dostupný.','Device speech unavailable.');return}cancelVoice();const u=new SpeechSynthesisUtterance(q('qpSpeech').value);u.voice=voiceList[Number(q('qpVoiceChoice').value)]||null;if(u.voice)u.lang=u.voice.lang;u.rate=Number(q('qpRate').value);u.pitch=Number(q('qpPitch').value);speechSynthesis.speak(u)};
+ function voiceGender(v){const n=v.name.toLowerCase();if(/\bfemale\b|\bwoman\b|\bfeminine\b/.test(n))return 'female';if(/\bmale\b|\bman\b|\bmasculine\b/.test(n))return 'male';return 'unknown'}
+ function voices(){const sel=q('qpVoiceChoice'),old=voiceList[Number(sel.value)]?.voiceURI;const language=speechLanguage.value,gender=speechGender.value;voiceList=(window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===language&&(gender==='any'||voiceGender(v)===gender));sel.replaceChildren();for(let i=0;i<voiceList.length;i++){const v=voiceList[i];sel.add(new Option(t('Hlas','Voice')+' '+(i+1)+' · '+v.lang,i))}const selected=voiceList.findIndex(v=>v.voiceURI===old);if(selected>=0)sel.value=String(selected);sel.disabled=!voiceList.length;q('qpSpeak').disabled=!voiceList.length;voiceNotice.textContent=voiceList.length?t('Dostupné hlasy: ','Available voices: ')+voiceList.length:t('Pro tento jazyk nebo typ hlasu není v zařízení dostupný místní hlas. Zkus všechny typy nebo doinstaluj hlas v systému.','No local voice is available for this language or type. Try all voice types or install a system voice.');}
+ speechLanguage.onchange=speechGender.onchange=()=>{cancelVoice();voices()};speechStyle.onchange=()=>{const v=voiceStyles.find(x=>x[0]===speechStyle.value)||voiceStyles[0];q('qpRate').value=v[3];q('qpPitch').value=v[4];q('qpEmotion').value=t(v[1],v[2]);};speechStyle.onchange();
+ let qaSpeechSequence=0,qaSpeechTimer=0;
+ function cancelVoice(){qaSpeechSequence++;clearTimeout(qaSpeechTimer);window.speechSynthesis?.cancel()}
+ voices();if(window.speechSynthesis){window.speechSynthesis.addEventListener?.('voiceschanged',voices)}
+ q('qpSpeak').onclick=()=>{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance||!voiceList.length){status('Hlas zařízení není dostupný.','Device speech unavailable.');return}const voice=voiceList[Number(q('qpVoiceChoice').value)];if(!voice)return;const segments=qaNarrationSegments(q('qpSpeech').value,voice.lang,speechEmotion.value);if(!segments.length){status('Nejdřív napiš text.','Enter text first.');return}cancelVoice();const seq=qaSpeechSequence,prosody=qaNarrationProsody(Number(q('qpRate').value),Number(q('qpPitch').value),speechEmotion.value);let i=0;
+ const next=()=>{if(seq!==qaSpeechSequence||i>=segments.length)return;const part=segments[i++],u=new SpeechSynthesisUtterance(part.text);u.voice=voice;u.lang=voice.lang;u.rate=prosody.rate;u.pitch=prosody.pitch;u.volume=prosody.volume;u.onend=()=>{if(seq===qaSpeechSequence&&i<segments.length)qaSpeechTimer=setTimeout(next,part.pause)};u.onerror=()=>{if(seq===qaSpeechSequence){cancelVoice();status('Přehrávání hlasu selhalo.','Speech playback failed.')}};try{speechSynthesis.speak(u)}catch{cancelVoice();status('Přehrávání hlasu selhalo.','Speech playback failed.')}};next();
+ };
  q('qpSpeechStop').onclick=cancelVoice;
  const fileChange=(id,track)=>q(id).onchange=()=>{const f=q(id).files[0];if(f)addFile(track,f,f.name);q(id).value=''};
  let voiceInput=null,voiceLoad=0,voiceCache=null,voiceSaving=false,voiceRequestId=null,voiceAllowance=null,voiceStatusSeq=0;
@@ -685,7 +790,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  function voiceSettings(){return {extra:Object.fromEntries(fxIds.map(id=>[id.toLowerCase(),Number(q('qpFx'+id).value)/100])),pitch:Number(q('qpVoiceShift').value),tempo:Number(q('qpVoiceTempo').value),effect:(presets[q('qpVoicePreset').value]||presets.normal)[2],amount:Number(q('qpVoiceMix').value)/100,volume:Number(q('qpVoiceVolume').value)/100}}
  function voiceLabels(){for(const [id,suffix] of [['Shift',''],['Tempo','×'],['Mix','%'],['Volume','%']])q('qpVoice'+id+'Value').textContent=q('qpVoice'+id).value+suffix;for(const id of ['Original','Preview','Stop','Save','Clip'])q('qpVoice'+id).disabled=!voiceInput||(id==='Save'&&voiceSaving)}
  for(const id of fxIds)q('qpFx'+id).oninput=()=>{voiceCache=null;q('qpFx'+id+'Value').textContent=q('qpFx'+id).value+'%'};
- function choosePreset(){stopSound();const [p,t]=presets[q('qpVoicePreset').value]||presets.normal;q('qpVoiceShift').value=p;q('qpVoiceTempo').value=t;q('qpVoiceMix').value=60;for(const id of fxIds){q('qpFx'+id).value=0;q('qpFx'+id+'Value').textContent='0%'}const human=humanPresets.find(x=>x[0]===q('qpVoicePreset').value);if(human){for(const [id,v] of [['Bass',human[5]],['Treble',human[6]],['Drive',human[7]]]){q('qpFx'+id).value=v;q('qpFx'+id+'Value').textContent=v+'%'}q('qpRate').value=human[4];q('qpPitch').value=Math.max(.5,Math.min(2,2**(human[3]/12)));q('qpEmotion').value=t(human[1],human[2])}voiceCache=null;voiceLabels();voiceTiles()}
+ function choosePreset(){stopSound();const [p,tempo]=presets[q('qpVoicePreset').value]||presets.normal;q('qpVoiceShift').value=p;q('qpVoiceTempo').value=tempo;q('qpVoiceMix').value=60;for(const id of fxIds){q('qpFx'+id).value=0;q('qpFx'+id+'Value').textContent='0%'}const human=humanPresets.find(x=>x[0]===q('qpVoicePreset').value);if(human){for(const [id,v] of [['Bass',human[5]],['Treble',human[6]],['Drive',human[7]]]){q('qpFx'+id).value=v;q('qpFx'+id+'Value').textContent=v+'%'}q('qpRate').value=human[4];q('qpPitch').value=Math.max(.5,Math.min(2,2**(human[3]/12)));q('qpEmotion').value=t(human[1],human[2])}voiceCache=null;voiceLabels();voiceTiles()}
  q('qpVoicePreset').onchange=choosePreset;for(const id of ['Shift','Tempo','Mix','Volume'])q('qpVoice'+id).oninput=()=>{voiceCache=null;voiceLabels()};
  q('qpVoiceReset').onclick=()=>{stopSound();q('qpVoicePreset').value='normal';q('qpVoiceVolume').value=100;for(const id of fxIds){q('qpFx'+id).value=0;q('qpFx'+id).oninput()}choosePreset()};
  async function loadVoiceFile(file){if(!file)return;const seq=++voiceLoad;stopSound();voiceInput=null;voiceCache=null;voiceLabels();if(file.size>30*1024*1024){status('Maximální velikost je 30 MB.','Maximum file size is 30 MB.');return}try{const buffer=await getAudio().decodeAudioData(await file.arrayBuffer());if(seq!==voiceLoad)return;if(buffer.duration>60){status('Použij nahrávku do 60 sekund.','Use a recording up to 60 seconds.');return}const mono=new Float32Array(buffer.length);for(let c=0;c<buffer.numberOfChannels;c++){const channel=buffer.getChannelData(c);for(let i=0;i<mono.length;i++)mono[i]+=channel[i]/buffer.numberOfChannels}voiceInput={data:mono,rate:buffer.sampleRate,len:buffer.duration};q('qpVoiceInfo').textContent=file.name+' · '+buffer.duration.toFixed(1)+' s';voiceLabels();status('Hlas připraven k úpravě.','Voice ready to edit.')}catch{if(seq===voiceLoad)status('Nahrávku nelze otevřít.','Cannot open recording.')}}
@@ -705,21 +810,198 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  q('qpVoiceUpgrade').onclick=()=>document.querySelector('.nav [data-tab="qaPlansPanel"]')?.click();
  q('qpVoiceClip').onclick=()=>{const s=processedVoice();if(s)addFile('voice',wav(s),'Edited voice.wav',s.len)};
  voiceLabels();fileChange('qpVideoFile','video');
+
+ // Optional local AI: load only after explicit user action, in a disposable worker.
+ const freeAI=document.createElement('details');freeAI.id='qaFreeAI';freeAI.className='qpVoiceAdvanced';
+ const freeSummary=document.createElement('summary');freeSummary.dataset.cs='Bezplatné lokální AI (beta)';freeSummary.dataset.en='Free local AI (beta)';freeAI.append(freeSummary);
+ const freeNote=document.createElement('p');freeNote.dataset.cs='Modely se poprvé stahují (desítky až stovky MB). Text a zvuk se zpracují v tomto zařízení. Dabing: angličtina. Překlad: čeština ↔ angličtina. Přepis: více jazyků. Rychlost a dostupnost závisejí na zařízení.';freeNote.dataset.en='Models download on first use (tens to hundreds of MB). Text and audio are processed on this device. Narration: English. Translation: Czech ↔ English. Transcription: multilingual. Speed and availability depend on the device.';freeAI.append(freeNote);
+ const freeControls=document.createElement('div');freeControls.className='qpGrid';freeAI.append(freeControls);
+ function freeButton(id,cs,en){const b=document.createElement('button');b.type='button';b.id=id;b.dataset.cs=cs;b.dataset.en=en;b.textContent=t(cs,en);freeControls.append(b);return b}
+ const neuralVoice=document.createElement('select');neuralVoice.id='qaNeuralVoice';
+ const neuralVoices=[['af_heart','Ženský 1 · USA','Female 1 · US'],['af_bella','Ženský 2 · USA','Female 2 · US'],['af_nicole','Ženský 3 · USA','Female 3 · US'],['am_michael','Mužský 1 · USA','Male 1 · US'],['am_fenrir','Mužský 2 · USA','Male 2 · US'],['am_puck','Mužský 3 · USA','Male 3 · US'],['bf_emma','Ženský 1 · UK','Female 1 · UK'],['bf_isabella','Ženský 2 · UK','Female 2 · UK'],['bm_george','Mužský 1 · UK','Male 1 · UK'],['bm_fable','Mužský 2 · UK','Male 2 · UK']];
+ for(const [id,cs,en] of neuralVoices){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;neuralVoice.add(o)}
+ const neuralLabel=document.createElement('label'),neuralCaption=document.createElement('span');neuralCaption.dataset.cs='Neuronový hlas (angličtina)';neuralCaption.dataset.en='Neural voice (English)';neuralLabel.append(neuralCaption,neuralVoice);freeControls.append(neuralLabel);
+ const neuralGenerate=freeButton('qaNeuralGenerate','Vytvořit AI dabing','Generate AI narration');
+ const localTranslate=freeButton('qaLocalTranslate','Přeložit lokálně CZ ↔ EN','Translate locally CZ ↔ EN');
+ const localTranscribe=freeButton('qaLocalTranscribe','Přepsat vlastní nahrávku','Transcribe your recording');
+ const freeCancel=freeButton('qaFreeCancel','Zrušit výpočet','Cancel processing');freeCancel.disabled=true;
+ const neuralSave=freeButton('qaNeuralSave','Uložit AI dabing WAV','Save AI narration WAV');neuralSave.disabled=true;
+ const neuralInsert=freeButton('qaNeuralInsert','Vložit AI dabing na časovou osu','Add AI narration to timeline');neuralInsert.disabled=true;
+ const neuralAudio=document.createElement('audio');neuralAudio.controls=true;neuralAudio.hidden=true;neuralAudio.style.width='100%';
+ const freeStatus=document.createElement('p');freeStatus.setAttribute('role','status');freeStatus.setAttribute('aria-live','polite');
+ const freeCredits=document.createElement('small');freeCredits.textContent='Kokoro · Whisper · OPUS-MT · Apache-2.0 / MIT';
+ const freeDocs=document.createElement('a');freeDocs.href='https://github.com/cizekanek-cyber/QA-Studio-AI-PRO/blob/main/QA_FREE_AI.md';freeDocs.target='_blank';freeDocs.rel='noopener noreferrer';freeDocs.dataset.cs='Modely a licence';freeDocs.dataset.en='Models and licenses';
+ freeAI.append(neuralAudio,freeStatus,freeCredits,freeDocs);voiceComposer.append(freeAI);
+ let freeWorker=null,neuralResult=null,neuralURL=null,freeSaving=false;
+ function freeMessage(cs,en){freeStatus.textContent=t(cs,en)}
+ function freeBusy(on){for(const b of [neuralGenerate,localTranslate,localTranscribe])b.disabled=on;freeCancel.disabled=!on;neuralSave.disabled=on||!neuralResult||freeSaving;neuralInsert.disabled=on||!neuralResult}
+ function endFree(){freeWorker?.terminate();freeWorker=null;freeBusy(false)}
+ function runFree(job,transfer=[]){
+  if(freeWorker)return;
+  if(!window.Worker){freeMessage('Tento prohlížeč nepodporuje místní AI výpočty.','This browser does not support local AI processing.');return}
+  freeBusy(true);freeMessage('Načítám místní model…','Loading local model…');
+  try{
+   const w=new Worker(new URL('./qa-free-ai-worker.js?v=20261209-freeai8',document.baseURI));freeWorker=w;
+   w.onerror=()=>{if(freeWorker!==w)return;endFree();freeMessage('Místní AI nelze spustit. Zkontroluj internet a paměť zařízení.','Local AI could not start. Check internet and available device memory.')};
+   w.onmessage=({data:r})=>{if(freeWorker!==w)return;
+    if(r.type==='progress'){const pct=r.percent===null?'':' '+r.percent+' %';freeMessage((r.stage==='download'?'Stahuji soubor modelu':r.stage==='generate'?'Zpracovávám':'Načítám model')+pct,(r.stage==='download'?'Downloading model file':r.stage==='generate'?'Processing':'Loading model')+pct);return}
+    endFree();
+    if(r.type==='error'){freeMessage('Místní AI selhala: '+r.message,'Local AI failed: '+r.message);return}
+    if(r.type!=='result')return;
+    if(r.kind==='speech'&&r.audio instanceof Float32Array&&r.rate===24000&&r.audio.length>0){
+     neuralResult={blob:wav({data:r.audio,rate:r.rate}),duration:r.audio.length/r.rate};if(neuralURL)URL.revokeObjectURL(neuralURL);neuralURL=URL.createObjectURL(neuralResult.blob);neuralAudio.src=neuralURL;neuralAudio.hidden=false;freeBusy(false);freeMessage('AI dabing vytvořen · '+neuralResult.duration.toFixed(1)+' s. Nyní použij Spojit dabing s videem.','AI narration generated · '+neuralResult.duration.toFixed(1)+' s. Now select Combine narration with video.');
+    }else if(r.kind==='translation'&&typeof r.text==='string'){
+     translatedPreview.textContent=r.text;translatedPreview.hidden=false;useTranslation.hidden=false;const target=job.pair.split('-')[1];useTranslation.onclick=()=>{speechInput.value=r.text;speechLanguage.value=target;speechLanguage.dispatchEvent(new Event('change'));freeMessage('Překlad vložen do dabingu.','Translation inserted into narration.')};freeMessage('Místní překlad dokončen.','Local translation completed.');
+    }else if(r.kind==='transcription'&&typeof r.text==='string'){
+     translatedPreview.textContent=r.text;translatedPreview.hidden=false;useTranslation.hidden=false;useTranslation.onclick=()=>{speechInput.value=r.text;freeMessage('Přepis vložen do textu.','Transcript inserted into text.')};freeMessage('Přepis dokončen. Zkontroluj text a jazyk dabingu.','Transcription complete. Review text and narration language.');
+    }else freeMessage('Model nevrátil platný výsledek.','Model did not return a valid result.');
+   };
+   w.postMessage(job,transfer);
+  }catch{endFree();freeMessage('Místní AI nelze spustit.','Could not start local AI.')}
+ }
+ neuralGenerate.onclick=()=>{const text=speechInput.value.trim();if(speechLanguage.value!=='en'){freeMessage('Neuronový dabing nyní podporuje pouze angličtinu. Přepni jazyk dabingu na English.','Neural narration currently supports English only. Select English as narration language.');return}if(!text){freeMessage('Nejdřív napiš text.','Enter text first.');return}if(text.length>1500)return;cancelVoice();stopSound();neuralAudio.pause();const emotion=speechEmotion.value;const prosody=qaNarrationProsody(Number(q('qpRate').value),Number(q('qpPitch').value),emotion);runFree({kind:'speech',voice:neuralVoice.value,parts:qaNarrationSegments(text,'en',emotion),speed:prosody.rate})};
+ localTranslate.onclick=()=>{const text=speechInput.value.trim(),pair=sourceLang.value+'-'+targetLang.value;if(!['cs-en','en-cs'].includes(pair)){freeMessage('Vyber češtinu a angličtinu v překladači.','Select Czech and English in the translator.');return}if(!text){freeMessage('Nejdřív napiš text.','Enter text first.');return}runFree({kind:'translation',pair,parts:qaNarrationSegments(text,sourceLang.value)})};
+ localTranscribe.onclick=async()=>{if(freeWorker)return;if(!voiceInput){freeMessage('Nejdřív nahraj hlas nebo vyber zvukový soubor.','Record a voice or choose an audio file first.');return}try{const input=voiceInput;const n=Math.min(16000*60,Math.floor(input.data.length*16000/input.rate));if(!n)return;const ctx=new OfflineAudioContext(1,n,16000),buf=ctx.createBuffer(1,input.data.length,input.rate);buf.copyToChannel(input.data,0);const node=ctx.createBufferSource();node.buffer=buf;node.connect(ctx.destination);node.start();const rendered=await ctx.startRendering();const audio=new Float32Array(rendered.getChannelData(0));runFree({kind:'transcription',audio},[audio.buffer])}catch{freeMessage('Zvuk nelze připravit k přepisu.','Could not prepare audio for transcription.')}};
+ freeCancel.onclick=()=>{endFree();freeMessage('Výpočet zrušen.','Processing cancelled.')};
+ neuralInsert.onclick=async()=>{if(!neuralResult)return;if(await window.qaCheckEditorAccess?.()!==true){freeMessage('Přístup k editoru není ověřen.','Editor access is not verified.');return}const result=neuralResult;const clip=addFile('voice',result.blob,'QA-neural-narration.wav',result.duration);if(clip){fold.open=true;freeMessage('AI dabing přidán na časovou osu.','AI narration added to timeline.')}};
+ let neuralRequestId=null;
+ neuralSave.onclick=async()=>{if(!neuralResult||freeSaving)return;freeSaving=true;freeBusy(!!freeWorker);const result=neuralResult;try{neuralRequestId=neuralRequestId||nextVoiceRequestId();const info=await window.QAVoiceAccess.consume(neuralRequestId);neuralRequestId=null;if(!info.allowed){freeMessage('Limit stažení podle tvé licence byl vyčerpán.','Your license download limit has been reached.');return}download(result.blob,'qa-neural-narration.wav');freeMessage('WAV připraven ke stažení.','WAV ready to download.')}catch{freeMessage('Oprávnění ke stažení se nepodařilo ověřit.','Could not verify download access.')}finally{freeSaving=false;freeBusy(!!freeWorker)}};
+ window.addEventListener('pagehide',()=>{endFree();if(neuralURL)URL.revokeObjectURL(neuralURL)});
+
+ // Direct one-video + one narration export; independent of the full timeline exporter.
+ const dubPanel=document.createElement('section');dubPanel.id='qaDubPanel';dubPanel.style.cssText='display:grid;gap:6px;border:1px solid #8573ad;border-radius:10px;padding:8px;margin-top:8px';
+ const dubTitle=document.createElement('strong');dubTitle.dataset.cs='Spojit dabing s videem';dubTitle.dataset.en='Combine narration with video';dubPanel.append(dubTitle);
+ function dubField(cs,en,el){const l=document.createElement('label'),span=document.createElement('span');span.dataset.cs=cs;span.dataset.en=en;span.textContent=t(cs,en);l.append(span,el);dubPanel.append(l);return l}
+ const dubVideo=document.createElement('select');dubVideo.id='qaDubVideo';dubField('Video z časové osy','Video from timeline',dubVideo);
+ const dubFile=document.createElement('input');dubFile.type='file';dubFile.accept='video/mp4,video/webm';dubFile.id='qaDubFile';dubField('Nebo vyber video ze zařízení','Or choose video from device',dubFile);
+ const dubAudioFile=document.createElement('input');dubAudioFile.type='file';dubAudioFile.accept='audio/*';dubAudioFile.id='qaDubAudioFile';dubField('Vlastní dabing (nepovinný, nahradí AI hlas)','Own narration (optional, replaces AI voice)',dubAudioFile);
+ const dubFit=document.createElement('input');dubFit.type='checkbox';dubFit.checked=true;dubFit.id='qaDubFit';dubField('Přizpůsobit délku dabingu videu','Fit narration to video duration',dubFit);
+ const dubVolume=document.createElement('input');dubVolume.type='range';dubVolume.min='0';dubVolume.max='100';dubVolume.value='15';dubVolume.id='qaDubOriginalVolume';const dubVolumeLabel=dubField('Hlasitost původního videa (%)','Original video volume (%)',dubVolume);
+ const dubVolOut=document.createElement('output');dubVolOut.textContent='15%';dubVolumeLabel.append(dubVolOut);dubVolume.oninput=()=>{dubVolOut.textContent=dubVolume.value+'%'};
+ const dubNote=document.createElement('p');dubNote.dataset.cs='Vyber video a vytvoř AI dabing, nebo přidej vlastní zvuk. Spojení probíhá v zařízení, nejvýše 120 sekund a 1280 px na delší straně. Výstup WebM nebo MP4 podle prohlížeče.';dubNote.dataset.en='Choose a video and generate narration, or select your own audio. Export is local, up to 120 seconds and 1280 px on the longer side. WebM or MP4 depending on browser.';dubPanel.append(dubNote);
+ const dubButtons=document.createElement('div');dubButtons.className='qpActions';dubPanel.append(dubButtons);
+ function dubButton(id,cs,en){const b=document.createElement('button');b.type='button';b.id=id;b.dataset.cs=cs;b.dataset.en=en;b.textContent=t(cs,en);dubButtons.append(b);return b}
+ const dubExport=dubButton('qaDubExport','Spojit a uložit video s dabingem','Combine and save narrated video');
+ const dubCancel=dubButton('qaDubCancel','Zrušit export','Cancel export');dubCancel.disabled=true;
+ const dubStatus=document.createElement('p');dubStatus.setAttribute('role','status');dubPanel.append(dubStatus);
+ // Keep this action visible next to the generated narration, not behind the timeline.
+ freeAI.after(dubPanel);
+ let dubJob=null;
+ function dubMessage(cs,en){dubStatus.textContent=t(cs,en)}
+ function refreshDubVideos(){
+  const previous=dubVideo.value,available=clips.filter(c=>c.ready&&['video','motion'].includes(c.track));
+  dubVideo.replaceChildren(new Option(t('Vyber video','Choose video'),''));
+  for(const c of available)dubVideo.add(new Option(c.name+' · '+c.len.toFixed(1)+' s',String(c.id)));
+  if(available.some(c=>String(c.id)===previous))dubVideo.value=previous;else if(available.length===1)dubVideo.value=String(available[0].id);
+ }
+ function dubState(busy){dubExport.disabled=busy;dubCancel.disabled=!busy;for(const el of [dubVideo,dubFile,dubAudioFile,dubFit,dubVolume])el.disabled=busy}
+ function dubWaitMedia(el){return new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);el.removeEventListener('loadeddata',ok);el.removeEventListener('error',bad)};const ok=()=>{clean();resolve()};const bad=()=>{clean();reject(Error('media'))};if(el.readyState>=2){ok();return}el.addEventListener('loadeddata',ok,{once:true});el.addEventListener('error',bad,{once:true});timer=setTimeout(bad,15000)})}
+ function dubSeek(el,time){if(Math.abs(el.currentTime-time)<.02)return Promise.resolve();return new Promise((resolve,reject)=>{let timer;const done=()=>{clearTimeout(timer);el.removeEventListener('seeked',done);resolve()};el.addEventListener('seeked',done,{once:true});timer=setTimeout(()=>{el.removeEventListener('seeked',done);reject(Error('seek'))},10000);el.currentTime=time})}
+ function dubCleanup(j){if(j.cleaned)return;j.cleaned=true;clearTimeout(j.timer);cancelAnimationFrame(j.raf);for(const m of [j.video,j.audio]){if(m){m.pause();m.removeAttribute('src');m.load();m.remove()}}for(const stream of [j.stream,j.mix?.stream])stream?.getTracks().forEach(x=>x.stop());j.ac?.close().catch(()=>{});for(const u of j.urls||[])URL.revokeObjectURL(u);if(dubJob===j){dubJob=null;dubState(false)}}
+ function dubAbort(j){if(!j)return;j.cancelled=true;if(j.rec&&j.rec.state!=='inactive')try{j.rec.stop()}catch{}dubCleanup(j)}
+ dubCancel.onclick=()=>{dubAbort(dubJob);dubMessage('Export zrušen.','Export cancelled.')};
+ dubExport.onclick=async()=>{
+  if(dubJob)return;const chosen=clips.find(c=>String(c.id)===dubVideo.value&&c.ready&&['video','motion'].includes(c.track)),file=dubFile.files?.[0]||chosen?.file,audio=dubAudioFile.files?.[0]||neuralResult?.blob;
+  if(!file||!audio){dubMessage('Vyber video a vytvoř AI dabing nebo nahraj vlastní zvuk.','Choose a video and generate AI narration or select audio.');return}
+  if(file.size>60*1024*1024||audio.size>30*1024*1024){dubMessage('Video může mít max. 60 MB a zvuk 30 MB.','Video limit is 60 MB; audio limit is 30 MB.');return}
+  if(!window.MediaRecorder||!window.AudioContext||!HTMLCanvasElement.prototype.captureStream){dubMessage('Tento prohlížeč nepodporuje společný export.','This browser cannot export combined media.');return}
+  const j={urls:[],cancelled:false,cleaned:false};dubJob=j;dubState(true);dubMessage('Připravuji video a dabing…','Preparing video and narration…');
+  try{
+   j.ac=new AudioContext();await j.ac.resume();if(j.cancelled)return;
+   if(await window.qaCheckEditorAccess?.()!==true)throw Error('access');if(j.cancelled)return;
+   stop();stopSound();cancelVoice();neuralAudio.pause();
+   function media(tag,blob){const el=document.createElement(tag),url=URL.createObjectURL(blob);j.urls.push(url);el.preload='auto';el.playsInline=true;el.style.cssText='position:fixed;left:-10000px;top:0;width:2px;height:2px;pointer-events:none';document.body.append(el);el.src=url;return el}
+   const v=j.video=media('video',file),a=j.audio=media('audio',audio);
+   await Promise.all([dubWaitMedia(v),dubWaitMedia(a)]);if(j.cancelled)return;
+   const start=dubFile.files?.[0]?0:(chosen?.offset||0),length=dubFile.files?.[0]?v.duration:Math.min(chosen.len,v.duration-start);
+   const timing=qaDubTiming(length,a.duration,dubFit.checked);await dubSeek(v,start);if(j.cancelled)return;
+   a.playbackRate=timing.rate;a.preservesPitch=true;
+   const c=document.createElement('canvas');[c.width,c.height]=qaDubSize(v.videoWidth,v.videoHeight);const cx=c.getContext('2d',{alpha:false});cx.drawImage(v,0,0,c.width,c.height);
+   const mix=j.mix=j.ac.createMediaStreamDestination(),original=j.ac.createMediaElementSource(v),narration=j.ac.createMediaElementSource(a),gain=j.ac.createGain();gain.gain.value=Number(dubVolume.value)/100;original.connect(gain);gain.connect(mix);narration.connect(mix);
+   const stream=j.stream=c.captureStream(25);for(const track of mix.stream.getAudioTracks())stream.addTrack(track);
+   const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
+   if(!mime)throw Error('format');
+   const rec=j.rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000,audioBitsPerSecond:128000}),chunks=[];
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   rec.onerror=()=>{if(j.cancelled)return;dubAbort(j);dubMessage('Export videa selhal.','Video export failed.')};
+   rec.onstop=()=>{const result=j.cancelled?null:new Blob(chunks,{type:rec.mimeType||mime});dubCleanup(j);if(!result)return;if(!result.size){dubMessage('Výstup je prázdný.','Export is empty.');return}const name='QA-video-s-dabingem.'+(result.type.includes('mp4')?'mp4':'webm');download(result,name);window.dispatchEvent(new CustomEvent('qa:export-ready',{detail:{blob:result,name}}));dubMessage('Video s dabingem uloženo.','Narrated video saved.')};
+   const finish=()=>{if(j.cancelled||j.finishing)return;j.finishing=true;cancelAnimationFrame(j.raf);v.pause();a.pause();if(rec.state!=='inactive')rec.stop()};
+   v.addEventListener('ended',finish,{once:true});
+   const draw=()=>{if(j.cancelled||j.finishing)return;cx.drawImage(v,0,0,c.width,c.height);const elapsed=v.currentTime-start;if(elapsed>=timing.duration-.04){finish();return}if(!a.ended&&Math.abs(a.currentTime-elapsed*timing.rate)>.5)try{a.currentTime=Math.max(0,Math.min(a.duration,elapsed*timing.rate))}catch{}dubMessage('Spojuji video… '+Math.min(99,Math.round(elapsed/timing.duration*100))+' %','Combining video… '+Math.min(99,Math.round(elapsed/timing.duration*100))+' %');j.raf=requestAnimationFrame(draw)};
+   rec.start(500);await Promise.all([v.play(),a.play()]);if(j.cancelled)return;j.raf=requestAnimationFrame(draw);
+   j.timer=setTimeout(()=>{if(!j.finishing&&!j.cancelled){dubAbort(j);dubMessage('Export se nedokončil. Ponech stránku otevřenou.','Export did not finish. Keep the page open.')}},(timing.duration+20)*1000);
+  }catch(e){if(j.cancelled)return;dubAbort(j);const msg=String(e?.message||e);if(msg==='fit')dubMessage('Dabing je příliš dlouhý nebo krátký pro zvolené přizpůsobení. Uprav text, délku videa nebo vypni přizpůsobení.','Narration cannot fit at 0.5–2× speed. Adjust the script or video, or turn off fitting.');else if(msg==='duration')dubMessage('Video i dabing musí mít nejvýše 120 sekund.','Video and narration must each be at most 120 seconds.');else if(msg==='access')dubMessage('Přístup k editoru není ověřen.','Editor access is not verified.');else dubMessage('Spojení se nepodařilo. Zkontroluj formát videa a zvuku.','Could not combine media. Check video and audio formats.')}
+ };
+ dubVideo.onfocus=refreshDubVideos;dubFile.onchange=()=>{if(dubFile.files?.[0])dubVideo.value=''};dubVideo.onchange=()=>{if(dubVideo.value)dubFile.value=''};
+ window.addEventListener('pagehide',()=>dubAbort(dubJob));
+
+
+ // Independent image inference UI; no network request until user starts a model.
+ const qaPhotoAI=document.createElement('details');qaPhotoAI.id='qaPhotoAI';qaPhotoAI.className='qpVoiceAdvanced';
+ const photoSummary=document.createElement('summary');photoSummary.dataset.cs='Bezplatné AI úpravy fotografií (beta)';photoSummary.dataset.en='Free AI photo tools (beta)';qaPhotoAI.append(photoSummary);
+ const photoNote=document.createElement('p');photoNote.dataset.cs='Vyber vlastní fotku. Modely běží v zařízení, poprvé se stahují. Výřez je určen pro portréty osob; zvětšení 2× je omezeno na vstup do 256 px kvůli paměti.';photoNote.dataset.en='Choose a photo. Models run on-device after initial download. Background removal is for human portraits; 2× enhancement uses inputs up to 256 px for memory safety.';qaPhotoAI.append(photoNote);
+ const photoFile=document.createElement('input');photoFile.type='file';photoFile.id='qaPhotoAIFile';photoFile.accept='image/png,image/jpeg,image/webp';qaPhotoAI.append(photoFile);
+ const photoButtons=document.createElement('div');photoButtons.className='qpActions';qaPhotoAI.append(photoButtons);
+ function photoButton(id,cs,en){const b=document.createElement('button');b.type='button';b.id=id;b.dataset.cs=cs;b.dataset.en=en;b.textContent=t(cs,en);photoButtons.append(b);return b}
+ const photoRemove=photoButton('qaPortraitRemove','Odstranit pozadí portrétu','Remove portrait background');
+ const photoUpscale=photoButton('qaPhotoUpscale','AI zvětšení 2×','AI upscale 2×');
+ const photoCancel=photoButton('qaPhotoCancel','Zrušit','Cancel');
+ const photoSave=photoButton('qaPhotoSave','Uložit PNG','Save PNG');
+ const photoInsert=photoButton('qaPhotoInsert','Vložit jako objekt','Insert as object');
+ const photoPreview=document.createElement('img');photoPreview.hidden=true;photoPreview.style.cssText='max-width:100%;max-height:240px;object-fit:contain;background:repeating-conic-gradient(#888 0% 25%,#ccc 0% 50%) 0 0/16px 16px';photoPreview.alt='AI result';
+ const photoStatus=document.createElement('p');photoStatus.setAttribute('role','status');qaPhotoAI.append(photoPreview,photoStatus);q('qpImage').append(qaPhotoAI);
+ let photoWorker=null,photoResult=null,photoURL=null,photoRun=0,photoPreparing=false;
+ function photoMessage(cs,en){photoStatus.textContent=t(cs,en)}
+ function photoState(){const busy=!!photoWorker||photoPreparing;photoRemove.disabled=photoUpscale.disabled=busy||!photoFile.files?.[0];photoCancel.disabled=!busy;photoSave.disabled=photoInsert.disabled=busy||!photoResult;}
+ function photoStop(){photoRun++;photoPreparing=false;photoWorker?.terminate();photoWorker=null;photoState()}
+ function photoClear(){photoResult=null;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;photoPreview.removeAttribute('src');photoPreview.hidden=true}
+ photoFile.onchange=()=>{photoStop();photoClear();photoState()};
+ async function photoStart(kind){
+  const file=photoFile.files?.[0];if(!file||photoWorker||photoPreparing)return;
+  if(file.size>20*1024*1024){photoMessage('Maximální velikost je 20 MB.','Maximum file size is 20 MB.');return}
+  const run=++photoRun;photoPreparing=true;photoClear();photoState();photoMessage('Připravuji obrázek…','Preparing image…');let bitmap;
+  try{
+   bitmap=await createImageBitmap(file);if(run!==photoRun)return;
+   const limit=kind==='portrait'?1024:256;
+   if(kind==='upscale'&&(bitmap.width>limit||bitmap.height>limit)){photoMessage('Pro místní zvětšení použij obrázek do 256 × 256 px. Větší obrázek nezmenšuji automaticky.','Local upscaling requires an image up to 256 × 256 px. Larger inputs are not automatically downscaled.');return}
+   const scale=Math.min(1,limit/Math.max(bitmap.width,bitmap.height)),width=Math.round(bitmap.width*scale),height=Math.round(bitmap.height*scale);
+   if(width<16||height<16)throw Error('Image too small');
+   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const cx=canvas.getContext('2d',{willReadFrequently:true});cx.drawImage(bitmap,0,0,width,height);const pixels=cx.getImageData(0,0,width,height).data;
+   const worker=new Worker(new URL('./qa-free-ai-worker.js?v=20261209-freeai8',document.baseURI));photoWorker=worker;photoPreparing=false;photoState();photoMessage('Načítám model…','Loading model…');
+   worker.onerror=()=>{if(run!==photoRun)return;photoStop();photoMessage('Místní AI se nepodařilo spustit.','Local AI could not start.')};
+   worker.onmessage=async({data:r})=>{
+    if(run!==photoRun||photoWorker!==worker)return;
+    if(r.type==='progress'){const pct=r.percent===null?'':' '+r.percent+' %';photoMessage((r.stage==='download'?'Stahuji model':'Zpracovávám')+pct,(r.stage==='download'?'Downloading model':'Processing')+pct);return}
+    if(r.type==='error'){photoStop();photoMessage('AI úprava selhala: '+r.message,'AI editing failed: '+r.message);return}
+    if(r.type!=='result'||r.kind!==kind||!(r.pixels instanceof Uint8ClampedArray)||!Number.isInteger(r.width)||!Number.isInteger(r.height)||r.width<1||r.height<1||r.width>2048||r.height>2048||r.pixels.length!==r.width*r.height*4){photoStop();photoMessage('Neplatný výsledek modelu.','Invalid model result.');return}
+    worker.terminate();photoWorker=null;photoPreparing=true;photoState();
+    try{const c=document.createElement('canvas');c.width=r.width;c.height=r.height;c.getContext('2d').putImageData(new ImageData(r.pixels,r.width,r.height),0,0);const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(run!==photoRun)return;if(!png)throw Error('PNG encoding failed');photoResult=png;photoURL=URL.createObjectURL(png);photoPreview.src=photoURL;photoPreview.hidden=false;photoMessage('Hotovo · '+r.width+' × '+r.height+' px','Finished · '+r.width+' × '+r.height+' px');}catch{if(run===photoRun)photoMessage('PNG se nepodařilo vytvořit.','Could not encode PNG.')}finally{if(run===photoRun){photoPreparing=false;photoState()}}
+   };
+   worker.postMessage({kind,width,height,pixels},[pixels.buffer]);
+  }catch{if(run===photoRun){photoStop();photoMessage('Obrázek nebo místní model nelze načíst.','Could not load image or local model.')}}finally{bitmap?.close();if(run===photoRun&&!photoWorker){photoPreparing=false;photoState()}}
+ }
+ photoRemove.onclick=()=>photoStart('portrait');photoUpscale.onclick=()=>photoStart('upscale');photoCancel.onclick=()=>{photoStop();photoMessage('Zrušeno.','Cancelled.')};
+ photoSave.onclick=()=>{if(photoResult)download(photoResult,'qa-ai-photo.png')};
+ photoInsert.onclick=async()=>{const blob=photoResult;if(!blob)return;if(await window.qaCheckEditorAccess?.()!==true){photoMessage('Přístup k editoru není ověřen.','Editor access is not verified.');return}window.dispatchEvent(new CustomEvent('qa:insert-cutout',{detail:{blob,name:'QA AI photo'}}))};
+ photoState();window.addEventListener('pagehide',()=>{photoStop();photoClear()});
+
+
+ const recordingTools=document.createElement('details');recordingTools.className='qpRecordingTools';const recordingSummary=document.createElement('summary');recordingSummary.dataset.cs='Úprava vlastní nahrávky a zábavné efekty';recordingSummary.dataset.en='Edit your recording and fun effects';recordingTools.append(recordingSummary);for(const n of [...q('qpVoice').children]){if(n!==voiceComposer&&n!==recordingTools)recordingTools.append(n)}q('qpVoice').append(recordingTools);
  function duration(){return Math.min(MAX,Math.max(30,...clips.map(c=>c.start+c.len)))}
  function addFile(track,file,name,known,start=0){
   if(clips.length>=24||file.size>60*1024*1024){status('Max. 24 klipů a 60 MB na soubor.','Max 24 clips and 60 MB per file.');return}
   const isImg=track==='image',isVideo=track==='video'||track==='motion';
   if(!(isImg?file.type.startsWith('image/'):isVideo?file.type.startsWith('video/'):file.type.startsWith('audio/'))){status('Nepodporovaný typ souboru.','Unsupported file type.');return}
   const url=URL.createObjectURL(file),el=isImg?new Image():document.createElement(isVideo?'video':'audio');const clip={id:nextId++,track,name,url,el,file,start,len:Math.min(5,MAX-start),offset:0,volume:1,source:5,ready:false};clips.push(clip);
-  const ready=()=>{if(!clips.includes(clip))return;const d=isImg?MAX:known||el.duration;if(!Number.isFinite(d)||d<=0){remove(clip.id);status('Délku souboru nelze načíst.','Cannot read media duration.');return}clip.source=d;clip.len=Math.min(isImg?5:d,30,MAX-clip.start);clip.ready=true;if(clip.qaSavedLen){clip.len=Math.min(clip.qaSavedLen,clip.source);delete clip.qaSavedLen;}render();qaScheduleClipsSave()};
+  const ready=()=>{if(!clips.includes(clip))return;const d=isImg?MAX:known||el.duration;if(!Number.isFinite(d)||d<=0){remove(clip.id);status('Délku souboru nelze načíst.','Cannot read media duration.');return}clip.source=d;clip.offset=isImg?0:Math.min(clip.offset,Math.max(0,d-.01));clip.len=qaProjectClipLength(track,d,clip.start,clip.offset,clip.qaSavedLen??null);clip.ready=true;delete clip.qaSavedLen;render();qaScheduleClipsSave()};
   if(isImg)el.onload=ready;else{el.preload='metadata';el.playsInline=true;el.onloadedmetadata=ready}
-  el.onerror=()=>{remove(clip.id);status('Médium nelze otevřít.','Cannot open media.')};el.src=url;render();qaScheduleClipsSave();
+  el.onerror=()=>{remove(clip.id);status('Médium nelze otevřít.','Cannot open media.')};el.src=url;render();qaScheduleClipsSave();return clip;
  }
  // Automatically preserve timeline clips and their media in the same browser.
  let qaRestoreClipsRunning=true,qaClipsSaveTimer=null;
  async function qaSaveClips(){if(qaRestoreClipsRunning)return;const db=await qaProjectDB();try{const snapshot=clips.map(c=>({file:c.file,track:c.track,name:c.name,start:c.start,len:c.len,offset:c.offset,volume:c.volume}));await new Promise((resolve,reject)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').put(snapshot,'timeline');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
  function qaScheduleClipsSave(){if(qaRestoreClipsRunning)return;clearTimeout(qaClipsSaveTimer);qaClipsSaveTimer=setTimeout(()=>qaSaveClips().catch(err=>console.warn('Timeline autosave failed',err)),650);}
- async function qaRestoreClips(){try{const db=await qaProjectDB();let saved;try{saved=await new Promise((resolve,reject)=>{const req=db.transaction('media','readonly').objectStore('media').get('timeline');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}if(Array.isArray(saved))for(const c of saved.slice(0,24)){if(!(c.file instanceof Blob)||!tracks.includes(c.track))continue;const id=nextId;addFile(c.track,c.file,c.name);const item=clips.find(x=>x.id===id);if(item){item.start=Number(c.start)||0;item.offset=Number(c.offset)||0;item.volume=Number.isFinite(c.volume)?c.volume:1;item.qaSavedLen=Number(c.len)||5;}}}catch(err){console.warn('Timeline restore failed',err);}finally{qaRestoreClipsRunning=false;render();}}
+ async function qaRestoreClips(){try{const db=await qaProjectDB();let saved;try{saved=await new Promise((resolve,reject)=>{const req=db.transaction('media','readonly').objectStore('media').get('timeline');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}if(Array.isArray(saved))for(const c of saved.slice(0,24)){if(!(c.file instanceof Blob)||!tracks.includes(c.track))continue;const start=clamp(c.start,0,MAX-.2);const item=addFile(c.track,c.file,c.name,undefined,start);if(item){item.offset=Math.max(0,Number(c.offset)||0);item.volume=Number.isFinite(c.volume)?clamp(c.volume,0,1):1;item.qaSavedLen=Number(c.len)>0?Number(c.len):5;}}}catch(err){console.warn('Timeline restore failed',err);}finally{qaRestoreClipsRunning=false;render();}}
  window.addEventListener('qa:creator-video',async e=>{
   const selected=e.detail;
   if(!(selected instanceof File))return;
@@ -734,7 +1016,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  });
  window.addEventListener('qa:motion-import',e=>{if(e.detail?.file)addFile('motion',e.detail.file,e.detail.file.name||'Motion.webm',e.detail.duration)});
  function remove(id){stop();const c=clips.find(x=>x.id===id);if(!c)return;c.el.pause?.();URL.revokeObjectURL(c.url);clips=clips.filter(x=>x!==c);render();qaScheduleClipsSave()}
- function render(){const d=duration();q('qpSeek').max=d;position=Math.min(position,d);q('qpSeek').value=position;clock();const lanes=q('qpLanes');lanes.replaceChildren();for(const track of tracks){const lane=document.createElement('div');lane.className='qpLane';const title=document.createElement('span');title.textContent=label(track);const rail=document.createElement('div');rail.className='qpRail';for(const c of clips.filter(x=>x.track===track)){const b=document.createElement('div');b.className='qpBlock';b.style.cssText='left:'+c.start/d*100+'%;width:'+c.len/d*100+'%;background:'+colors[track];b.textContent=c.name;rail.append(b)}lane.append(title,rail);lanes.append(lane)}
+ function render(){refreshDubVideos();const d=duration();q('qpSeek').max=d;position=Math.min(position,d);q('qpSeek').value=position;clock();const lanes=q('qpLanes');lanes.replaceChildren();for(const track of tracks){const lane=document.createElement('div');lane.className='qpLane';const title=document.createElement('span');title.textContent=label(track);const rail=document.createElement('div');rail.className='qpRail';for(const c of clips.filter(x=>x.track===track)){const b=document.createElement('div');b.className='qpBlock';b.style.cssText='left:'+c.start/d*100+'%;width:'+c.len/d*100+'%;background:'+colors[track];b.textContent=c.name;rail.append(b)}lane.append(title,rail);lanes.append(lane)}
   const list=q('qpClips');list.replaceChildren();for(const c of clips){const item=document.createElement('div');item.className='qpClip';const title=document.createElement('strong');title.textContent=label(c.track)+' · '+c.name;item.append(title);const grid=document.createElement('div');grid.className='qpGrid';for(const [key,a,b,min,max,step] of [['start','Start na ose (s)','Timeline start (s)',0,MAX-.2,.1],['offset','Začátek zdroje (s)','Source start (s)',0,Math.max(0,c.source-.2),.1],['len','Délka (s)','Length (s)',.2,Math.min(MAX,c.source),.1],['volume','Hlasitost','Volume',0,1,.1]]){if(c.track==='image'&&['offset','volume'].includes(key))continue;const l=document.createElement('label');l.textContent=t(a,b);const inp=document.createElement('input');inp.type='number';inp.min=min;inp.max=max;inp.step=step;inp.value=Number(c[key].toFixed(2));inp.disabled=!c.ready;inp.onchange=()=>{stop();c[key]=clamp(inp.value,min,max);c.len=Math.max(.2,Math.min(c.len,MAX-c.start,c.source-c.offset));render();qaScheduleClipsSave()};l.append(inp);grid.append(l)}const del=document.createElement('button');del.type='button';del.textContent=t('Odebrat','Remove');del.onclick=()=>remove(c.id);item.append(grid,del);list.append(item)}
  }
  function clock(){q('qpTime').textContent=position.toFixed(1)+' / '+duration().toFixed(0)+' s';q('qpSeek').value=position}
@@ -744,14 +1026,14 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
   if(visual&&visual.track!=='image'){preview.hidden=true;player.hidden=false;if(visualId!==visual.id){player.src=visual.url;visualId=visual.id}const target=visual.offset+position-visual.start;if(Math.abs(player.currentTime-target)>.45||!play)try{player.currentTime=target}catch{}player.volume=visual.volume;if(play&&player.paused)player.play().catch(()=>{});if(!play)player.pause()}else{player.pause();player.hidden=true;preview.hidden=false;visualId=null;paintImage(visual?.el)}clock()
  }
  function stop(){running=false;cancelAnimationFrame(frame);player.pause();for(const c of clips)c.el.pause?.()}
- q('qpPlay').onclick=()=>{stop();stopSound();cancelVoice();if(position>=duration())position=0;started=performance.now()-position*1000;running=true;sync(true);const tick=now=>{if(!running)return;position=Math.min(duration(),(now-started)/1000);sync(true);if(position>=duration()||root.hidden){stop();return}frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick)};
- q('qpPause').onclick=stop;q('qpSeek').oninput=()=>{stop();position=Number(q('qpSeek').value);sync(false)};
- function plan(){return {version:1,mode,prompt:q('qpPrompt').value,voice:{text:q('qpSpeech').value,style:q('qpEmotion').value,rate:Number(q('qpRate').value),pitch:Number(q('qpPitch').value),recordingEffects:voiceSettings()},clips:clips.map(({track,name,start,len,offset,volume})=>({track,name,start,len,offset,volume})),note:'Preparation only; source files not included; no AI generation or billing.'}}
+ q('qpPlay').onclick=()=>{stage.classList.remove('qaImageEditing');if(clips.some(c=>['image','motion','video'].includes(c.track))){stage.classList.add('qaLocalVideoPreview');qaPlaceTools();}stop();stopSound();cancelVoice();if(position>=duration())position=0;started=performance.now()-position*1000;running=true;sync(true);const tick=now=>{if(!running)return;position=Math.min(duration(),(now-started)/1000);sync(true);if(position>=duration()||root.hidden){stop();return}frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick)};
+ q('qpPause').onclick=stop;q('qpSeek').oninput=()=>{stage.classList.remove('qaImageEditing');if(clips.some(c=>['image','motion','video'].includes(c.track))){stage.classList.add('qaLocalVideoPreview');qaPlaceTools();}stop();position=Number(q('qpSeek').value);sync(false)};
+ function plan(){return {version:1,mode,prompt:q('qpPrompt').value,voice:{text:q('qpSpeech').value,style:q('qpEmotion').value,language:speechLanguage.value,voiceType:speechGender.value,emotion:speechEmotion.value,rate:Number(q('qpRate').value),pitch:Number(q('qpPitch').value),recordingEffects:voiceSettings()},clips:clips.map(({track,name,start,len,offset,volume})=>({track,name,start,len,offset,volume})),note:'Preparation only; source files not included; no AI generation or billing.'}}
  q('qpSpec').onclick=()=>download(new Blob([JSON.stringify(plan(),null,2)],{type:'application/json'}),'qa-project-plan.json');
  q('qpCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(plan(),null,2));status('Zadání zkopírováno.','Instructions copied.')}catch{status('Kopírování není dostupné, ulož JSON.','Clipboard unavailable; save JSON.')}};
- function translate(){for(const el of root.querySelectorAll('[data-cs][data-en]'))el.textContent=t(el.dataset.cs,el.dataset.en);voiceTiles();if(voiceAllowance)showVoiceAllowance(voiceAllowance);qaPlaceTools();render()}
+ function translate(){voices();speechInput.placeholder=t('Napiš text pro dabing','Enter voiceover text');for(const el of root.querySelectorAll('[data-cs][data-en]'))el.textContent=t(el.dataset.cs,el.dataset.en);voiceTiles();if(voiceAllowance)showVoiceAllowance(voiceAllowance);qaPlaceTools();render()}
  window.addEventListener('qa:language',translate);
- window.addEventListener('qa:motion-mode',e=>{stage.classList.remove('qaLocalVideoPreview');finishRecording();stop();stopSound();cancelVoice();if(['image','sound','voice','video'].includes(e.detail)){mode=e.detail;root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=k.toLowerCase()!==mode;translate();if(mode==='voice')void refreshVoiceAllowance();}else if(e.detail==='locked'){root.hidden=true}else{root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=true;translate()}});
+ window.addEventListener('qa:motion-mode',e=>{stage.classList.remove('qaLocalVideoPreview','qaImageEditing');finishRecording();stop();stopSound();cancelVoice();if(['image','sound','voice','video'].includes(e.detail)){mode=e.detail;root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=k.toLowerCase()!==mode;translate();if(mode==='voice')void refreshVoiceAllowance();}else if(e.detail==='locked'){root.hidden=true}else{root.hidden=false;for(const k of ['Image','Sound','Voice','Video'])q('qp'+k).hidden=true;translate()}});
  window.addEventListener('pagehide',()=>{finishRecording(true);stop();stopSound();cancelVoice()});
  // Keep the live canvas and transport first in actual DOM, independent of legacy CSS.
  const enforcePlayerOrder=()=>{
@@ -769,7 +1051,8 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  enforcePlayerOrder();
  new MutationObserver(enforcePlayerOrder).observe(workspace,{childList:true});
  window.addEventListener('qa:motion-mode',enforcePlayerOrder);
- translate();paintImage(null);const current=document.getElementById('qaSceneLib')?.dataset.qaEditorMode;window.dispatchEvent(new CustomEvent('qa:motion-mode',{detail:current||'editor'}));return true
+ const qaSingleStageStyle=document.createElement('style');qaSingleStageStyle.id='qaSingleStageLayout';qaSingleStageStyle.textContent="\n#qaPrepStudio #qaUnderVideoTools{display:block!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}\n#qaPrepStudio .qaSelectedToolFold:not([open])>#qaUnderVideoTools{display:none!important}\n#qaPrepStudio .qaCompactSettings{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;align-items:start!important;width:100%!important;min-width:0!important}\n#qaPrepStudio .qaCompactSettings>.qaSettingsMoved{display:contents!important}\n#qaPrepStudio .qaCompactSettings>.qaSettingsMoved>section,#qaPrepStudio .qaCompactSettings>.qaSettingsMoved>div,#qaPrepStudio .qaCompactSettings>#qpStatus,#qaPrepStudio .qaCompactSettings>.qaCreatorHelp{grid-column:1/-1!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}\n#qaPrepStudio .qaCompactSettings>details[open],#qaPrepStudio .qaCompactSettings>.qaSettingsMoved>details[open]{grid-column:1/-1!important;max-width:none!important}\n#qaPrepStudio .qaCompactSettings details[open]>summary,#qaPrepStudio .qaCompactSettings>.qpProjectDetails:last-child{max-width:none!important}\n#qaPrepStudio #qaUnderVideoTools [hidden]{display:none!important}\n#qaPrepStudio #qpVoice,#qaPrepStudio #qpVoice .qpVoiceComposer,#qaPrepStudio #qpVoice .qpVoiceComposerRow{width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}\n#qaPrepStudio #qpVoice #qpSpeech{width:100%!important;min-height:110px!important;height:110px!important;resize:vertical;box-sizing:border-box}\n#qaPrepStudio #qpVoice .qpGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}\n#qaPrepStudio #qpVoice .qpVoiceComposerActions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:center;gap:6px!important}\n#qaPrepStudio #qpVoice .qpVoiceComposerActions>label,#qaPrepStudio #qpVoice .qpVoiceComposerActions>.qpActions{grid-column:1/-1;min-width:0!important}\n#qaPrepStudio #qpVoice .qpActions{display:flex!important;flex-wrap:wrap!important;gap:6px!important}\n#qaPrepStudio #qpVoice .qpActions>button{flex:1 1 125px;min-width:0!important}\n#qaPrepStudio #qpVoice input[type=file]{max-width:100%!important}\n#qaPrepStudio #qpVoice .qpVoiceComposerActions>button,#qaPrepStudio #qpVoice .qpVoiceComposerActions>span{grid-column:1/-1}\n#qaSceneLib #qaUnderVideoTools .qsl-layout{display:none!important}\n#qaSceneLib:is([data-qa-editor-mode=\"editor\"],[data-qa-editor-mode=\"backgrounds\"],[data-qa-editor-mode=\"objects\"],[data-qa-editor-mode=\"living\"],[data-qa-editor-mode=\"funny\"]) #qaUnderVideoTools .qsl-layout:not([hidden]){display:flex!important;flex-direction:column!important;width:100%!important;min-width:0!important}\n#qaSceneLib .qsl-layout #qslCanvas{display:none!important}\n#qaSceneLib #qaPrepStudio .qpStage>#qslCanvas{display:block!important;width:100%!important;height:auto!important;max-width:100%!important}\n#qaPrepStudio .qpStage>[hidden]{display:none!important}\n#qaPrepStudio .qpStage[data-qa-surface=\"scene\"]>:is(#qpPreview,#qpPlayer,#qpImageCanvas){display:none!important}\n#qaPrepStudio .qpStage>#qpImageCanvas{display:none!important}\n#qaPrepStudio .qpStage.qaImageEditing[data-qa-surface=\"media\"]>#qpImageCanvas{display:block!important;position:relative!important;z-index:6!important;width:100%!important;height:auto!important;max-width:100%!important}\n#qaPrepStudio .qpStage.qaImageEditing[data-qa-surface=\"media\"]>:is(#qpPreview,#qpPlayer,.qaPersistentBackground,.qaBrandPlaceholder){display:none!important}\n#qaPrepStudio .qpStage:has(>#qpPlayer:not([hidden]))>:is(.qaPersistentBackground,.qaBrandPlaceholder){display:none!important}\n#qaPrepStudio .qpStage:has(>#qpPreview:not(.qaEmptyPreview):not([hidden]))>:is(.qaBrandPlaceholder,.qaPersistentBackground){display:none!important}\n@media(max-width:700px){\n #qaWelcome .qaEmbeddedHomeEditor #qaPrepStudio,#qaPrepStudio{width:100%!important;max-width:100%!important;margin:0!important;box-sizing:border-box!important}\n #qaPrepStudio .qpWorkspace>.qaTopTools,#qaPrepStudio .qpWorkspace>.qaPlaybackBar{display:none!important}\n #qaPrepStudio .qpWorkspace>.qaUnifiedModeBar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important;width:100%!important}\n #qaPrepStudio .qpWorkspace>.qaUnifiedModeBar>button{min-height:44px!important;font-size:12px!important;line-height:1.15!important;padding:5px!important}\n #qaPrepStudio .qpWorkspace>.qaActualSideRow{width:100%!important;max-width:100%!important;gap:5px!important}\n #qaPrepStudio .qaActualSideRow>.qaCompactTransport{width:100%!important;max-width:100%!important}\n #qaPrepStudio .qaActualSideRow>.qaCompactScrub{width:100%!important}\n #qaPrepStudio #qaUnderVideoTools summary{min-height:40px!important;font-size:11px!important}\n #qaPrepStudio #qpVoice .qpVoiceComposer{padding:8px!important}\n #qaPrepStudio #qpVoice .qpVoiceComposerActions>select{width:100%!important}\n #qaSceneLib .qaSceneGroups{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}\n #qaSceneLib .qaSceneGroups>details[open]{grid-column:1/-1!important}\n #qaSceneLib .qaSceneGroups>details{min-width:0!important;padding:3px!important}\n}";document.head.append(qaSingleStageStyle);
+ translate();paintImage(null);const current=document.getElementById('qaSceneLib')?.dataset.qaEditorMode;window.dispatchEvent(new CustomEvent('qa:motion-mode',{detail:current||'editor'}));root.dataset.qaReady='true';return true
 }
 function tick(){if(!mount()&&++tries<40)setTimeout(tick,250)}tick();
 })();

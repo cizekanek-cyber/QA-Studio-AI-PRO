@@ -325,7 +325,7 @@ coll.classList.add('qaCompactLibraryBelowBanner');
   window.addEventListener('qa:auth-ready',finishAfterLogin);
   language=get();render();navOpen('qaWelcome');
   if(window.__qaAuthenticatedUserId)queueMicrotask(finishAfterLogin);
-  const picker=document.getElementById('qaLanguagePicker');picker.addEventListener('change',()=>{language=dict[picker.value]?picker.value:'en';try{localStorage.setItem('qa-studio-language',language)}catch{}render()});
+  const picker=document.getElementById('qaLanguagePicker');
   window.addEventListener('qa:language',e=>{const next=String(e.detail?.language||'').split('-')[0];if(dict[next]){language=next;render()}});
   // Re-render on page activation so runtime-added controls remain connected.
   return true;

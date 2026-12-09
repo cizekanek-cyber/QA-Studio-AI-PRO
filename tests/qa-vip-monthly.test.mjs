@@ -49,7 +49,7 @@ test('closed VIP flag still blocks subscribers',async()=>{
 test('checkout cannot open without customer cancellation configured and ToS accepted in Stripe',()=>{
  const shared = readFileSync(new URL('../supabase/functions/_shared/qa-vip-subscription.ts',import.meta.url),'utf8');
  const gate = readFileSync(new URL('../supabase/functions/qa-editor-checkout/index.ts',import.meta.url),'utf8');
- assert.match(gate,/Boolean\(liveApiKey\(\)\) && vipPortalConfigured\(\)/);
+ assert.match(gate,/vipConfig\(\)\?\.livemode===true && vipPortalConfigured\(\)/);
  assert.match(shared,/'consent_collection\[terms_of_service\]':'required'/);
  assert.match(shared,/\.eq\('user_id',uid\)\.eq\('plan','vip_month'\)/);
  assert.match(shared,/session\.customer !== customer/);

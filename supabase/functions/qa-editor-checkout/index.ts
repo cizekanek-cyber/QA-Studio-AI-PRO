@@ -1,4 +1,4 @@
-import {createVipCheckout,createVipPortal,vipPortalConfigured,vipPortalCustomer,vipEnabled,vipPurchaseStatus} from '../_shared/qa-vip-subscription.ts';
+import {createVipCheckout,createVipPortal,vipPortalConfigured,vipPortalCustomer,vipEnabled,vipPurchaseStatus,vipConfig} from '../_shared/qa-vip-subscription.ts';
 import {userFrom,json,preflight,respondError,stripe,SITE_URL,isOwner,entitlement} from '../_shared/qa.ts';
 function liveApiKey() {
  const key = Deno.env.get('QA_EDITOR_STRIPE_LIVE_KEY') || '';
@@ -7,7 +7,7 @@ function liveApiKey() {
 function liveReady() {
  return Deno.env.get('QA_EDITOR_LIVE_ENABLED') === 'true' &&
   Deno.env.get('QA_PHOTO_VIP_ENABLED') === 'true' &&
-  Boolean(liveApiKey()) && vipPortalConfigured() && (Deno.env.get('QA_EDITOR_LIVE_WEBHOOK_SECRET') || '').startsWith('whsec_');
+  vipConfig()?.livemode===true && vipPortalConfigured() && Boolean(vipConfig()?.secret);
 }
 async function liveStripe(path:string,body?:URLSearchParams){
  const key=liveApiKey();if(!key)throw Error('Live payment not configured');
@@ -45,6 +45,14 @@ Deno.serve(async(req:Request)=>{
   const test=body.action==='test'||body.action==='verify_test';
   if(test&&(!isOwner(user.id)||!(Deno.env.get('STRIPE_SECRET_KEY')||'').startsWith('sk_test_')))return json(req,{error:'Test je dostupný pouze správci.'},403);
   if(user.is_anonymous||!user.email||!user.email_confirmed_at)return json(req,{error:'Nejprve ověřte e-mail.'},403);
+  if(body.action==='sandbox_buy'||body.action==='sandbox_status'){
+   const config=vipConfig();
+   if(config?.livemode!==false||!config.secret||!vipEnabled())return json(req,{error:'Testovací předplatné není dostupné.'},423);
+   if(body.action==='sandbox_buy')return json(req,await createVipCheckout(db,user,SITE_URL));
+   const id=body.session_id;
+   if(typeof id!=='string'||id.length>255||!config.sessionId.test(id))return json(req,{error:'Neplatná platební relace'},400);
+   return json(req,await vipPurchaseStatus(db,user.id,id)||{state:'pending'});
+  }
   if(body.action==='portal')return json(req,await createVipPortal(db,user.id,SITE_URL));
   if(body.action==='purchase_status'){
    const id=body.session_id;

@@ -1,4 +1,4 @@
-import {handleVipEvent} from '../_shared/qa-vip-subscription.ts';
+import {handleVipEvent,vipConfig} from '../_shared/qa-vip-subscription.ts';
 import {db} from '../_shared/qa.ts';
 function toHex(u:Uint8Array){return Array.from(u,b=>b.toString(16).padStart(2,'0')).join('')}
 function equal(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
@@ -14,15 +14,17 @@ async function liveStripe(path:string){
 }
 Deno.serve(async(req:Request)=>{
  if(req.method!=='POST')return new Response('Method not allowed',{status:405});
- const secret=Deno.env.get('QA_EDITOR_LIVE_WEBHOOK_SECRET')||'';
- if(!secret.startsWith('whsec_')||!liveApiKey())return new Response('Not configured',{status:503});
+ const config=vipConfig();
+ const secret=config?.secret;
+ if(!config||!secret)return new Response('Not configured',{status:503});
  const raw=await req.text();if(raw.length>2_000_000)return new Response('Too large',{status:413});
  if(!await verify(raw,req.headers.get('stripe-signature')||'',secret))return new Response('Invalid signature',{status:400});
  let event:any;try{event=JSON.parse(raw)}catch{return new Response('Malformed JSON',{status:400})}
- if(event.livemode!==true)return new Response('Invalid environment',{status:400});
+ if(event.livemode!==config.livemode)return new Response('Invalid environment',{status:400});
  try{
   const supa=db(),o=event.data?.object||{};
   await handleVipEvent(supa,event);
+  if(!config.livemode)return new Response('ok',{status:200});
   if(['checkout.session.completed','checkout.session.async_payment_succeeded'].includes(event.type)&&o.metadata?.kind==='editor_live'&&o.payment_status==='paid'){
    const id=String(o.id||'');if(!/^cs_live_[A-Za-z0-9]+$/.test(id))throw Error('Invalid session');
    const s=await liveStripe('checkout/sessions/'+encodeURIComponent(id));

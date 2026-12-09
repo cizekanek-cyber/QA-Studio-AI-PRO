@@ -1,8 +1,8 @@
 // Server-only payment policy. No customer-controlled input can grant VIP.
 export const VIP_PRICE_ID = "price_1UkhJGBqpgdO6kHXr5ETNyYt";
-export function vipSubscriptionState(sub, invoice, charge, expectedPrice, now = Date.now()) {
+export function vipSubscriptionState(sub, invoice, charge, expectedPrice, now = Date.now(), livemode = true) {
   const validId = v => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-  if (!sub || sub.livemode !== true || sub.metadata?.kind !== "vip_subscription" ||
+  if (!sub || sub.livemode !== livemode || sub.metadata?.kind !== "vip_subscription" ||
       sub.metadata?.plan !== "vip_month" || !validId(sub.metadata?.user_id) ||
       typeof sub.id !== "string" || !/^sub_[A-Za-z0-9]+$/.test(sub.id)) return null;
   const items = sub.items?.data;
@@ -24,12 +24,12 @@ export function vipSubscriptionState(sub, invoice, charge, expectedPrice, now = 
     !x.proration && !x.parent?.subscription_item_details?.proration);
   const end = Number(line?.period?.end);
   const subEnd = Number(item.current_period_end || sub.current_period_end);
-  if (invoice?.livemode !== true || invoice.id !== sub.latest_invoice || sid !== sub.id ||
+  if (invoice?.livemode !== livemode || invoice.id !== sub.latest_invoice || sid !== sub.id ||
       invoice.customer !== row.stripe_customer_id || invoice.status !== "paid" ||
       invoice.currency !== "czk" || invoice.amount_paid !== 10000 || invoice.paid_out_of_band === true ||
       !line || invoice.lines.has_more || !Number.isSafeInteger(end) || end*1000 <= now ||
       !Number.isSafeInteger(subEnd) || end !== subEnd ||
-      charge?.livemode !== true || charge.id !== invoice.charge || charge.customer !== row.stripe_customer_id ||
+      charge?.livemode !== livemode || charge.id !== invoice.charge || charge.customer !== row.stripe_customer_id ||
       charge.paid !== true || charge.status !== "succeeded" || charge.currency !== "czk" ||
       charge.amount !== 10000 || charge.refunded || Number(charge.amount_refunded) !== 0 || charge.disputed) return row;
   row.status="active";

@@ -11,9 +11,16 @@ Approved offer: the entire QA Studio VIP package for CZK 100 per calendar month 
 
 ## Release gate
 
-Before publishing, apply and verify the pending fallback copy change in `scripts/patches/qa-vip-monthly-fallback.patch` with `git apply --unidiff-zero`; the legacy single-file editor is too large for the normal connector write. Update the fallback assertion in the same commit.
+Before publishing, apply and verify the pending fallback copy change in `scripts/patches/qa-vip-monthly-fallback.patch` with `git apply --unidiff-zero`. Update the fallback assertion in the same commit.
 
-Use an isolated Stripe sandbox and Supabase test environment with an ordinary confirmed user (not the owner). The branch's existing owner-only one-time test is **not** a subscription test. The billing code in this branch still expects a live-shaped payment and rejects test credentials/events; a separate parameterized sandbox adapter or test deployment is required before this gate can pass.
+Use an isolated Stripe sandbox and Supabase test environment with an ordinary confirmed user (not the owner). The branch's existing owner-only one-time test is **not** a subscription test. Use the dedicated `sandbox_buy` and `sandbox_status` checkout actions with a confirmed local user's bearer token. They are intentionally unavailable against any hosted database. A test key or test Stripe event never authorizes access in production.
+
+### Local setup (do not link or seed production)
+
+- Start a local Supabase stack and serve the functions. Use a disposable user and test data, not a copy of customer accounts or private designs.
+- Set `QA_VIP_MODE=sandbox`, `QA_VIP_SUBSCRIPTION_ENABLED=true`, `QA_PHOTO_VIP_ENABLED=true`, `QA_VIP_STRIPE_TEST_KEY`, `QA_VIP_STRIPE_TEST_PRICE`, `QA_VIP_TEST_PORTAL_CONFIGURATION` and `QA_VIP_TEST_WEBHOOK_SECRET` in the local functions environment. Use the same separate Stripe sandbox for all settings; its 100 CZK price must be monthly and distinct from live. Configure a local return URL and a Terms URL for the sandbox Checkout. Never commit the environment file.
+- Forward signed sandbox events to the local webhook, using the signing secret from the forwarding session. Ensure the local webhook gateway accepts Stripe requests without a Supabase JWT; the handler verifies the Stripe signature itself. Use the event set above.
+- The automated suite invokes the real webhook handler with signed local fixtures and verifies renewals, refund, cancellation, isolation and replay. This checks our implementation, not Stripe's actual delivery. Complete the following acceptance checks with a real Stripe sandbox event stream.
 
 1. Complete test Checkout, verify the displayed recurring amount and authenticated return. A signed event must unlock the editor, a protected library item and a private photo recipe for that user only.
 2. Advance the test clock through renewal; verify continued access and no duplicate subscriptions. Run a failed renewal and verify access ends when applicable. Repeat a delivery and reorder selected test events; an old event must not restore revoked access.

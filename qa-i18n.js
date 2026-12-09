@@ -71,7 +71,7 @@ function apply(){
 let scheduled=false;
 const observer=new MutationObserver(()=>{if(busy||scheduled)return;scheduled=true;queueMicrotask(()=>{scheduled=false;apply()})});
 observer.observe(document.body,{subtree:true,childList:true,characterData:true});
-picker.addEventListener('change',()=>{current=picker.value;try{localStorage.setItem('qa-studio-language',current)}catch{}apply()});
+picker.addEventListener('change',()=>{current=picker.value;try{localStorage.setItem('qa-studio-language',current)}catch{}apply();window.dispatchEvent(new CustomEvent('qa:language',{detail:{language:current}}));});
 window.addEventListener('qa:language',e=>{const l=codeFromTag(e.detail?.language);if(l){picker.value=l;current=l;try{localStorage.setItem('qa-studio-language',l)}catch{}apply()}});
 apply();
 })();
