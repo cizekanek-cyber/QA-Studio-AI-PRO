@@ -1,0 +1,12 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','qa-prep-studio.js'),'utf8');
+const sandbox={Intl};vm.createContext(sandbox);
+vm.runInContext(src.slice(src.indexOf('const qaEmotions='),src.indexOf('// Local pitch/tempo processing.'))+';this.parts=qaNarrationSegments;this.prosody=qaNarrationProsody;',sandbox);
+test('Narration retains punctuation and pauses between sentences and paragraphs',()=>{const p=sandbox.parts('Hello, friend. How are you?\nThis is a new paragraph.','en-US','neutral');assert.equal(p.length,3);assert.equal(p[0].text,'Hello, friend.');assert.equal(p[1].text,'How are you?');assert(p[1].pause>p[0].pause);assert.equal(p[2].pause,0)});
+test('Narration respects Japanese sentence boundaries',()=>{const p=sandbox.parts('こんにちは。元気ですか？','ja-JP','neutral');assert.equal(p.length,2);assert.equal(p[0].text,'こんにちは。');assert(p[0].pause>0)});
+test('Emotions vary delivery independently of the selected voice',()=>{const sad=sandbox.prosody(1,1,'sad'),happy=sandbox.prosody(1,1,'happy');assert(sad.rate<happy.rate);assert(sad.pitch<happy.pitch);assert(sandbox.parts('Hello. Again.','en','sad')[0].pause>sandbox.parts('Hello. Again.','en','happy')[0].pause)});
+test('Long passages are split without losing words',()=>{const str='word '.repeat(120).trim();const p=sandbox.parts(str,'en','neutral');assert(p.every(x=>x.text.length<=220));assert.equal(p.map(x=>x.text).join(' '),str)});

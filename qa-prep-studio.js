@@ -6,6 +6,39 @@ const names={image:['Obrázky','Images'],motion:['Animace','Motion'],voice:['Hla
 const label=k=>t(...names[k]);
 const MAX=120;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number(v)||0));
+// Narration timing is independent of the selected real system voice.
+const qaEmotions=Object.freeze({
+ neutral:[1,1,1,1],happy:[1.07,1.10,1,0.82],sad:[0.86,0.92,0.85,1.25],
+ angry:[1.08,1.03,1,0.75],calm:[0.88,0.97,0.9,1.3],
+ excited:[1.13,1.12,1,0.72],serious:[0.94,0.95,1,1.12],surprised:[1.04,1.12,1,1.08]
+});
+function qaNarrationSegments(text,lang,emotion='neutral'){
+ const profile=qaEmotions[emotion]||qaEmotions.neutral,parts=[];
+ for(const paragraph of String(text).replace(/\r\n?/g,'\n').split(/\n+/)){
+  const content=paragraph.trim();if(!content)continue;
+  let sentences;
+  try{sentences=Array.from(new Intl.Segmenter(lang,{granularity:'sentence'}).segment(content),x=>x.segment.trim()).filter(Boolean)}
+  catch{sentences=content.match(/[^.!?。！？]+[.!?。！？]*|[.!?。！？]+/gu)||[content]}
+  for(const sentence of sentences){
+   // Keep the original punctuation for the engine; split only long passages.
+   let rest=sentence.trim();
+   while(rest.length>220){
+    let cut=rest.lastIndexOf(' ',220);
+    if(cut<80)cut=rest.search(/[,;:、，；：]/u)>=80&&rest.search(/[,;:、，；：]/u)<220?rest.search(/[,;:、，；：]/u)+1:220;
+    const piece=rest.slice(0,cut).trim();if(piece)parts.push({text:piece,pause:Math.round(120*profile[3])});rest=rest.slice(cut).trim();
+   }
+   if(rest)parts.push({text:rest,pause:Math.round((/[!?！？][”"’']?$/u.test(rest)?320:250)*profile[3])});
+  }
+  if(parts.length)parts[parts.length-1].pause=Math.round(440*profile[3]);
+ }
+ if(parts.length)parts[parts.length-1].pause=0;
+ return parts;
+}
+function qaNarrationProsody(rate,pitch,emotion){
+ const v=qaEmotions[emotion]||qaEmotions.neutral;
+ return {rate:Math.max(.5,Math.min(2,rate*v[0])),pitch:Math.max(.5,Math.min(2,pitch*v[1])),volume:v[2]};
+}
+
 // Local pitch/tempo processing. Align overlapping speech segments to reduce
 // phase cancellation and avoid the metallic sound of unaligned grains.
 function voiceDSP(input,sourceRate,semitones,tempo,effect,amount,volume,extra={}){
@@ -154,7 +187,7 @@ function mount(){
  const voiceStyles=[['documentary','Dokumentární vypravěč','Documentary narrator',.88,1],['calm','Klidný a uklidňující','Calm and soothing',.82,.97],['natural','Přirozený konverzační','Natural conversation',1,1],['warm','Hřejivý empatický','Warm and empathetic',.92,1.02],['commercial','Profesionální reklama','Professional commercial',1.04,1],['fairytale','Pohádkový vypravěč','Fairytale narrator',.88,1.05],['social','Energický pro sociální sítě','Energetic social media',1.08,1.04]];
  const voiceSelectors=document.createElement('div');voiceSelectors.className='qpGrid';voiceSelectors.style.cssText='width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px';
  function voiceField(id,cs,en,select){const l=document.createElement('label'),s=document.createElement('span');s.dataset.cs=cs;s.dataset.en=en;s.textContent=t(cs,en);l.append(s,select);select.id=id;voiceSelectors.append(l);}
- const speechLanguage=document.createElement('select'),speechGender=document.createElement('select'),speechStyle=document.createElement('select');
+ const speechLanguage=document.createElement('select'),speechGender=document.createElement('select'),speechStyle=document.createElement('select'),speechEmotion=document.createElement('select');
  for(const code of voiceLanguages){let title=code;try{title=new Intl.DisplayNames([code],{type:'language'}).of(code)}catch{}speechLanguage.add(new Option(title,code))}
  speechLanguage.value=voiceLanguages.includes(localStorage.getItem('qa-studio-language'))?localStorage.getItem('qa-studio-language'):'en';
  for(const [id,cs,en] of [['any','Všechny dostupné hlasy','All available voices'],['female','Ženský hlas','Female voice'],['male','Mužský hlas','Male voice'],['unknown','Neurčený typ hlasu','Unspecified voice type']]){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;speechGender.add(o)}
@@ -162,9 +195,11 @@ function mount(){
  voiceField('qpSpeechLanguage','Jazyk dabingu','Narration language',speechLanguage);
  voiceField('qpSpeechGender','Typ hlasu','Voice type',speechGender);
  voiceField('qpSpeechStyle','Styl vyprávění','Narration style',speechStyle);
+ for(const [id,cs,en] of [['neutral','Normální','Neutral'],['happy','Veselý','Happy'],['sad','Smutný','Sad'],['angry','Naštvaný','Angry'],['calm','Uklidňující','Soothing'],['excited','Nadšený','Excited'],['serious','Vážný','Serious'],['surprised','Překvapený','Surprised']]){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;speechEmotion.add(o)}
+ voiceField('qpSpeechEmotion','Emoce hlasu','Voice emotion',speechEmotion);
  const deviceVoice=voiceControls.querySelector('#qpVoiceChoice');const deviceLabel=deviceVoice.parentElement;voiceSelectors.append(deviceLabel);voiceComposerRow.after(voiceSelectors);
  const voiceNotice=document.createElement('p');voiceNotice.id='qpSpeechAvailability';voiceNotice.setAttribute('role','status');voiceSelectors.after(voiceNotice);
- const styleNote=document.createElement('p');styleNote.dataset.cs='Styly upravují tempo a výšku skutečného hlasu zařízení. Poslech není exportovaná zvuková stopa. Pro uložení WAV použij vlastní nahrávku.';styleNote.dataset.en='Styles adjust the speed and pitch of a real device voice. Preview is not an exported audio track. To save WAV, use your own recording.';voiceNotice.after(styleNote);
+ const styleNote=document.createElement('p');styleNote.dataset.cs='Styly a emoce upravují tempo, výšku a pauzy hlasu zařízení. Jde o přibližný výraz, nikoli hlasy herců nebo neuronový emocionální dabing. Poslech není zvuková stopa ke stažení.';styleNote.dataset.en='Styles and emotions adjust the pace, pitch and pauses of a device voice. These are approximate expressions, not actor voices or neural emotional speech. Preview is not a downloadable audio track.';voiceNotice.after(styleNote);
 
 
  q('qpVoice').prepend(voiceComposer);
@@ -687,11 +722,14 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  q('qpSoundPlay').onclick=async()=>{stopSound();const seq=soundSeq;try{const ac=getAudio();await ac.resume();if(seq!==soundSeq)return;const s=soundBuffer(),b=ac.createBuffer(1,s.data.length,s.rate);b.copyToChannel(s.data,0);soundNode=ac.createBufferSource();soundNode.buffer=b;soundNode.connect(ac.destination);soundNode.start()}catch{status('Zvukový náhled není dostupný.','Audio preview unavailable.')}};
  q('qpSoundStop').onclick=stopSound;q('qpSoundSave').onclick=()=>download(wav(soundBuffer()),'qa-prepared-sound.wav');q('qpSoundClip').onclick=()=>{const s=soundBuffer();addFile(sourceAudio?'sound':'effects',wav(s),'Sound.wav',s.len)};
  function voiceGender(v){const n=v.name.toLowerCase();if(/\bfemale\b|\bwoman\b|\bfeminine\b/.test(n))return 'female';if(/\bmale\b|\bman\b|\bmasculine\b/.test(n))return 'male';return 'unknown'}
- function voices(){const sel=q('qpVoiceChoice'),old=voiceList[Number(sel.value)]?.voiceURI;const language=speechLanguage.value,gender=speechGender.value;voiceList=(window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===language&&(gender==='any'||voiceGender(v)===gender));sel.replaceChildren();for(let i=0;i<voiceList.length;i++){const v=voiceList[i];sel.add(new Option(v.name+' · '+v.lang,i))}const selected=voiceList.findIndex(v=>v.voiceURI===old);if(selected>=0)sel.value=String(selected);sel.disabled=!voiceList.length;q('qpSpeak').disabled=!voiceList.length;voiceNotice.textContent=voiceList.length?t('Dostupné hlasy: ','Available voices: ')+voiceList.length:t('Pro tento jazyk nebo typ hlasu není v zařízení dostupný místní hlas. Zkus všechny typy nebo doinstaluj hlas v systému.','No local voice is available for this language or type. Try all voice types or install a system voice.');}
+ function voices(){const sel=q('qpVoiceChoice'),old=voiceList[Number(sel.value)]?.voiceURI;const language=speechLanguage.value,gender=speechGender.value;voiceList=(window.speechSynthesis?.getVoices()||[]).filter(v=>v.localService&&v.lang.toLowerCase().split(/[-_]/)[0]===language&&(gender==='any'||voiceGender(v)===gender));sel.replaceChildren();for(let i=0;i<voiceList.length;i++){const v=voiceList[i];sel.add(new Option(t('Hlas','Voice')+' '+(i+1)+' · '+v.lang,i))}const selected=voiceList.findIndex(v=>v.voiceURI===old);if(selected>=0)sel.value=String(selected);sel.disabled=!voiceList.length;q('qpSpeak').disabled=!voiceList.length;voiceNotice.textContent=voiceList.length?t('Dostupné hlasy: ','Available voices: ')+voiceList.length:t('Pro tento jazyk nebo typ hlasu není v zařízení dostupný místní hlas. Zkus všechny typy nebo doinstaluj hlas v systému.','No local voice is available for this language or type. Try all voice types or install a system voice.');}
  speechLanguage.onchange=speechGender.onchange=()=>{cancelVoice();voices()};speechStyle.onchange=()=>{const v=voiceStyles.find(x=>x[0]===speechStyle.value)||voiceStyles[0];q('qpRate').value=v[3];q('qpPitch').value=v[4];q('qpEmotion').value=t(v[1],v[2]);};speechStyle.onchange();
- function cancelVoice(){window.speechSynthesis?.cancel()}
+ let qaSpeechSequence=0,qaSpeechTimer=0;
+ function cancelVoice(){qaSpeechSequence++;clearTimeout(qaSpeechTimer);window.speechSynthesis?.cancel()}
  voices();if(window.speechSynthesis){window.speechSynthesis.addEventListener?.('voiceschanged',voices)}
- q('qpSpeak').onclick=()=>{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance||!voiceList.length){status('Hlas zařízení není dostupný.','Device speech unavailable.');return}cancelVoice();const u=new SpeechSynthesisUtterance(q('qpSpeech').value);u.voice=voiceList[Number(q('qpVoiceChoice').value)]||null;if(!u.voice)return;u.lang=u.voice.lang;u.rate=Number(q('qpRate').value);u.pitch=Number(q('qpPitch').value);speechSynthesis.speak(u)};
+ q('qpSpeak').onclick=()=>{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance||!voiceList.length){status('Hlas zařízení není dostupný.','Device speech unavailable.');return}const voice=voiceList[Number(q('qpVoiceChoice').value)];if(!voice)return;const segments=qaNarrationSegments(q('qpSpeech').value,voice.lang,speechEmotion.value);if(!segments.length){status('Nejdřív napiš text.','Enter text first.');return}cancelVoice();const seq=qaSpeechSequence,prosody=qaNarrationProsody(Number(q('qpRate').value),Number(q('qpPitch').value),speechEmotion.value);let i=0;
+ const next=()=>{if(seq!==qaSpeechSequence||i>=segments.length)return;const part=segments[i++],u=new SpeechSynthesisUtterance(part.text);u.voice=voice;u.lang=voice.lang;u.rate=prosody.rate;u.pitch=prosody.pitch;u.volume=prosody.volume;u.onend=()=>{if(seq===qaSpeechSequence&&i<segments.length)qaSpeechTimer=setTimeout(next,part.pause)};u.onerror=()=>{if(seq===qaSpeechSequence){cancelVoice();status('Přehrávání hlasu selhalo.','Speech playback failed.')}};try{speechSynthesis.speak(u)}catch{cancelVoice();status('Přehrávání hlasu selhalo.','Speech playback failed.')}};next();
+ };
  q('qpSpeechStop').onclick=cancelVoice;
  const fileChange=(id,track)=>q(id).onchange=()=>{const f=q(id).files[0];if(f)addFile(track,f,f.name);q(id).value=''};
  let voiceInput=null,voiceLoad=0,voiceCache=null,voiceSaving=false,voiceRequestId=null,voiceAllowance=null,voiceStatusSeq=0;
@@ -766,7 +804,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  function stop(){running=false;cancelAnimationFrame(frame);player.pause();for(const c of clips)c.el.pause?.()}
  q('qpPlay').onclick=()=>{stage.classList.remove('qaImageEditing');if(clips.some(c=>['image','motion','video'].includes(c.track))){stage.classList.add('qaLocalVideoPreview');qaPlaceTools();}stop();stopSound();cancelVoice();if(position>=duration())position=0;started=performance.now()-position*1000;running=true;sync(true);const tick=now=>{if(!running)return;position=Math.min(duration(),(now-started)/1000);sync(true);if(position>=duration()||root.hidden){stop();return}frame=requestAnimationFrame(tick)};frame=requestAnimationFrame(tick)};
  q('qpPause').onclick=stop;q('qpSeek').oninput=()=>{stage.classList.remove('qaImageEditing');if(clips.some(c=>['image','motion','video'].includes(c.track))){stage.classList.add('qaLocalVideoPreview');qaPlaceTools();}stop();position=Number(q('qpSeek').value);sync(false)};
- function plan(){return {version:1,mode,prompt:q('qpPrompt').value,voice:{text:q('qpSpeech').value,style:q('qpEmotion').value,rate:Number(q('qpRate').value),pitch:Number(q('qpPitch').value),recordingEffects:voiceSettings()},clips:clips.map(({track,name,start,len,offset,volume})=>({track,name,start,len,offset,volume})),note:'Preparation only; source files not included; no AI generation or billing.'}}
+ function plan(){return {version:1,mode,prompt:q('qpPrompt').value,voice:{text:q('qpSpeech').value,style:q('qpEmotion').value,language:speechLanguage.value,voiceType:speechGender.value,emotion:speechEmotion.value,rate:Number(q('qpRate').value),pitch:Number(q('qpPitch').value),recordingEffects:voiceSettings()},clips:clips.map(({track,name,start,len,offset,volume})=>({track,name,start,len,offset,volume})),note:'Preparation only; source files not included; no AI generation or billing.'}}
  q('qpSpec').onclick=()=>download(new Blob([JSON.stringify(plan(),null,2)],{type:'application/json'}),'qa-project-plan.json');
  q('qpCopy').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(plan(),null,2));status('Zadání zkopírováno.','Instructions copied.')}catch{status('Kopírování není dostupné, ulož JSON.','Clipboard unavailable; save JSON.')}};
  function translate(){voices();speechInput.placeholder=t('Napiš text pro dabing','Enter voiceover text');for(const el of root.querySelectorAll('[data-cs][data-en]'))el.textContent=t(el.dataset.cs,el.dataset.en);voiceTiles();if(voiceAllowance)showVoiceAllowance(voiceAllowance);qaPlaceTools();render()}
