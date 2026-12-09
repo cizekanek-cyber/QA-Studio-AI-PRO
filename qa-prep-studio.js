@@ -647,6 +647,9 @@ qaVideoBar.innerHTML=
 qaVideoBar.querySelectorAll('button').forEach((button,i)=>{button.disabled=true;button.dataset.qaMark=['↓','▢','▧','▣'][i]});
 
 const qaBackground=document.createElement('img');qaBackground.className='qaPersistentBackground';qaBackground.alt='Vložené pozadí';qaBackground.hidden=true;stage.prepend(qaBackground);stage.prepend(qaVideoBar);
+const qaTrackToolbar=()=>stage.style.setProperty('--qa-toolbar-height',(qaVideoBar.offsetHeight+8)+'px');
+if(typeof ResizeObserver==='function')new ResizeObserver(qaTrackToolbar).observe(qaVideoBar);
+qaTrackToolbar();
 const qaReplace=document.createElement('button');qaReplace.type='button';qaReplace.className='qaReplaceBackground';qaReplace.dataset.cs='Změnit pozadí';qaReplace.dataset.en='Change background';qaReplace.textContent=t(qaReplace.dataset.cs,qaReplace.dataset.en);qaReplace.hidden=true;const qaReplaceInput=document.createElement('input');qaReplaceInput.type='file';qaReplaceInput.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';qaReplaceInput.hidden=true;qaReplace.onclick=()=>qaReplaceInput.click();qaReplaceInput.onchange=async()=>{const selected=qaReplaceInput.files?.[0];qaReplaceInput.value='';if(!selected||await window.qaCheckEditorAccess?.()!==true)return;const file=qaNormalizeImport(selected);if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>20*1024*1024){status('Použij PNG, JPG nebo WebP do 20 MB.','Use PNG, JPG or WebP up to 20 MB.');return}const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);qaSetBackground(file)};img.onerror=()=>{URL.revokeObjectURL(url);status('Obrázek nelze otevřít.','Cannot open image.')};img.src=url;};qaImportRow.after(qaReplace,qaReplaceInput);
 let qaBackgroundUrl=null,qaCurrentBackground=null,qaClearedLocally=false;
 const qaProjectDB=()=>new Promise((resolve,reject)=>{if(!window.indexedDB){reject(new Error('IndexedDB unavailable'));return;}const req=indexedDB.open('qa-studio-local-project',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('media'))req.result.createObjectStore('media');};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
@@ -1156,7 +1159,13 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
   const file=qaNormalizeImport(e.detail);
   if(!file.type.startsWith('image/')||file.size>30*1024*1024){status('Vyber fotku do 30 MB.','Choose a photo up to 30 MB.');return;}
   const url=URL.createObjectURL(file),img=new Image();
-  img.onload=()=>{URL.revokeObjectURL(url);qaSetBackground(file);status('Fotka je v editoru.','Photo is in the editor.');};
+  img.onload=()=>{
+   URL.revokeObjectURL(url);
+   const scene=document.getElementById('qaSceneLib');if(scene)scene.dataset.qaEditorMode='image';
+   window.dispatchEvent(new CustomEvent('qa:motion-mode',{detail:'image'}));
+   player.hidden=true;preview.hidden=false;paintImage(null);qaBarState();qaSetBackground(file);
+   status('Fotka je v editoru.','Photo is in the editor.');
+  };
   img.onerror=()=>{URL.revokeObjectURL(url);status('Obrázek nelze otevřít.','Cannot open image.');};
   img.src=url;
  });

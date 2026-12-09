@@ -50,3 +50,5 @@
 #qaPrepStudio.qaRefinedEditor .qpMobileHero{display:none!important}
 #qaPrepStudio.qaRefinedEditor .qaSelectedToolFold>.qaDirectImport{padding:5px 0}
 #qaPrepStudio.qaRefinedEditor .qaSelectedToolFold:not([open])>:not(summary){display:none!important}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions{position:relative;z-index:11}
+#qaPrepStudio.qaRefinedEditor .qpStage .qaPersistentBackground{top:auto;bottom:0;height:calc(100% - var(--qa-toolbar-height,70px))}
