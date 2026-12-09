@@ -284,3 +284,5 @@ test('Cutout translation preserves the distinct original-preview button',()=>{
  assert.match(i18n,/\.qac-card button\[data-qa-cutout-insert\]/);
  assert.doesNotMatch(i18n,/\.qac-card button',t\.insert/);
 });
+
+test('Unified transport supports pause, scene playback and accessible effect toggles',()=>{const p=file('qa-prep-studio.js'),a=file('qa-animals.js');assert.match(p,/if\(running\)\{stop\(\);return\}/);assert.match(p,/qa:scene-transport/);assert.match(p,/qaModernControls/);assert.match(a,/function pausePreview\(/);assert.match(a,/qa:scene-state/);assert.doesNotMatch(a,/if\(effects.length>1\)effects=effects.filter/);assert.match(a,/setAttribute\('aria-pressed',String\(active\)\)/)});
