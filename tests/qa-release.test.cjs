@@ -184,14 +184,14 @@ test('Editor provides blank empty stage and local media recovery',()=>{
   assert.match(prep,/qaBrandPlaceholder\.innerHTML=/);
   assert.match(prep,/qaBrandPlaceholder\.hidden=true; \/\/ No advertising/);
   assert.match(prep,/qaClearMedia\.onclick/);
-  assert.match(prep,/store\.delete\('background'\);store\.delete\('timeline'\)/);
+  assert.doesNotMatch(prep,/store\.delete\('background'\)|store\.delete\('timeline'\)/);
   assert.match(file('qa-animals.js'),/let effects=\[\]/);
   assert.doesNotMatch(file('qa-animals.js'),/syncEffects\(\);renderCards\(\);loadBg\(selected\)/);
   assert.doesNotMatch(prep,/qaBrandPlaceholder\.src='\.\/assets\/branding\/hero\.webp'/);
   assert(fs.existsSync(path.join(root,'assets/branding/hero.webp')));
-  assert.match(prep,/qaRestoreBackground\(\);qaRestoreClips\(\)/);
-  assert.match(prep,/function qaSaveClips\(/);
-  assert.match(prep,/qaScheduleClipsSave\(\)/);
+  assert.match(prep,/await qaRestoreBackground\(\);await qaRestoreClips\(\)/);
+  assert.doesNotMatch(prep,/function qaSaveClips\(|function qaSaveBackground\(/);
+  assert.doesNotMatch(prep,/qaScheduleClipsSave\(\)|transaction\('media','readwrite'\)/);
   assert.match(prep,/qaDownloadBackground\.onclick/);
 });
 
@@ -323,4 +323,14 @@ test('Real timeline editing splits source offsets and exports locally with an op
  assert.match(renderer,/for\(const a of overlays\)contain\(/);
  assert.match(renderer,/await authorize\(\)!==true/);
  assert.doesNotMatch(renderer,/fetch\(/);
+});
+
+test('Quick mobile editing is reversible in memory and only the final video is offered for saving',()=>{
+ const editor=file('qa-prep-studio.js'),renderer=file('qa-timeline-render.js');
+ for(const id of ['qaCutOpen','qaTrimStart','qaTrimEnd','qaCutDelete','qaCutUndo','qaObjectDelete'])assert.match(editor,new RegExp("q\\('"+id+"'\\)\\.onclick="));
+ assert.match(editor,/qaUndoStack\.pop\(\)/);
+ assert.match(editor,/qaRippleClip\(clip,clip\.len/);
+ assert.match(editor,/qaFinalDownload/);
+ assert.doesNotMatch(editor,/Uložit projekt s médii|transaction\('media','readwrite'\)/);
+ assert.match(renderer,/mobileApple\?\['video\/mp4'/);
 });

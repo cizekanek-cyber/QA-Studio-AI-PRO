@@ -26,7 +26,9 @@ async function render({clips,overlays=[],background,signal,onProgress=()=>{},aut
  const max=Math.max(0,...clips.map(c=>c.start+c.len));
  if(!(max>0&&max<=120)||!clips.some(c=>order.includes(c.track)))throw Error('timeline');
  if(!window.MediaRecorder||!window.AudioContext||!HTMLCanvasElement.prototype.captureStream)throw Error('format');
- const mime=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m));
+ const mobileApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const webm=['video/webm;codecs=vp8,opus','video/webm'];
+ const mime=(mobileApple?['video/mp4',...webm]:[...webm,'video/mp4']).find(m=>MediaRecorder.isTypeSupported(m));
  if(!mime)throw Error('format');
  let stream,rec,raf,cancelRecorder;
  const assets=[],ac=new AudioContext(),urls=[];

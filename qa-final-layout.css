@@ -57,3 +57,12 @@
 #qaPrepStudio.qaRefinedEditor .qaCutTools #qaCutSave{background:#eac484!important;color:#20180e!important}
 #qaPrepStudio.qaRefinedEditor .qaCutTools [hidden]{display:none!important}
 #qaPrepStudio .qpLane button.qpBlock[aria-pressed=true]{outline:2px solid #f4cd8a;outline-offset:1px}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCutTools{grid-template-columns:repeat(4,minmax(0,1fr))}
+#qaPrepStudio.qaRefinedEditor .qaCutTools>a,#qaPrepStudio.qaRefinedEditor .qaCutTools>div{grid-column:1/-1}
+#qaPrepStudio.qaRefinedEditor .qaCutTools>div{display:grid;gap:6px;border:1px solid #5b4b36;border-radius:8px;padding:7px;min-width:0}
+#qaPrepStudio.qaRefinedEditor #qaEditCommands>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#qaPrepStudio.qaRefinedEditor .qaCutTools select{width:100%;min-width:0;max-width:100%;min-height:44px}
+#qaPrepStudio.qaRefinedEditor #qaFinalDownload{padding:10px;text-align:center;border-radius:8px;background:#eac484;color:#161109;font-weight:700}
+#qaPrepStudio.qaRefinedEditor .qaCutTools>[hidden]{display:none!important}
+#qaPrepStudio.qaRefinedEditor .qaCutTools #qpStatus{grid-column:1/-1;color:#e4d7c3;margin:0;font:500 12px/1.35 system-ui}
+#qaPrepStudio.qaRefinedEditor .qaCutTools #qpStatus:empty{display:none}
