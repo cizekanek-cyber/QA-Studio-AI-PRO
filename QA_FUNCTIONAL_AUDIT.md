@@ -22,3 +22,7 @@ Do not label external handoffs as integrated AI generation. Keep keys on the ser
 ## Optional free local AI integration
 
 See [QA_FREE_AI.md](QA_FREE_AI.md). The new module adds Kokoro English narration, Czech/English OPUS-MT translation and Whisper transcription as experimental on-device features. No paid API was activated. Actual model inference and mobile performance remain to be verified.
+
+## Direct narrated video export (dub9)
+
+Voice panel includes a local single-video + narration export. It uses Canvas capture and Web Audio mixing, supports selected timeline video or a device file and neural or imported audio, fit at 0.5–2× preserving pitch where supported, adjustable original sound, max 120 seconds and 1280 px long side. This is not a full multi-layer timeline exporter, 4K or lip-sync. Actual codec output and phone performance require end-to-end testing.

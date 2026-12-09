@@ -1,0 +1,10 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'..','qa-prep-studio.js'),'utf8');
+const sandbox={};vm.createContext(sandbox);
+vm.runInContext(src.slice(src.indexOf('function qaDubTiming('),src.indexOf('// Local pitch/tempo processing.'))+';this.timing=qaDubTiming;this.size=qaDubSize;',sandbox);
+test('Narration fits a one-minute video without silent truncation',()=>{assert.equal(sandbox.timing(60,66,true).rate,1.1);assert.equal(sandbox.timing(60,48,true).rate,.8);assert.equal(sandbox.timing(60,48,false).rate,1);assert.throws(()=>sandbox.timing(60,66,false));assert.throws(()=>sandbox.timing(10,60,true));assert.throws(()=>sandbox.timing(121,60,true))});
+test('Export keeps aspect ratio and limits mobile encoding size',()=>{assert.deepEqual(Array.from(sandbox.size(1920,1080)),[1280,720]);assert.deepEqual(Array.from(sandbox.size(1080,1920)),[720,1280]);assert.deepEqual(Array.from(sandbox.size(640,360)),[640,360])});

@@ -64,6 +64,19 @@ function qaDecodeProject(data){
  return {items,text:typeof data.voice?.text==='string'?data.voice.text.slice(0,1500):'',prompt:typeof data.prompt==='string'?data.prompt.slice(0,2000):''};
 }
 
+// Single-video narration export timing. Do not silently crop narration.
+function qaDubTiming(videoSeconds,voiceSeconds,fit){
+ if(!Number.isFinite(videoSeconds)||!Number.isFinite(voiceSeconds)||videoSeconds<=0||videoSeconds>120||voiceSeconds<=0||voiceSeconds>120)throw Error('duration');
+ const rate=fit?voiceSeconds/videoSeconds:1;
+ if(rate<.5||rate>2||voiceSeconds/rate>videoSeconds+.1)throw Error('fit');
+ return {duration:videoSeconds,rate};
+}
+function qaDubSize(width,height){
+ if(!Number.isFinite(width)||!Number.isFinite(height)||width<2||height<2)throw Error('dimensions');
+ const scale=Math.min(1,1280/Math.max(width,height));
+ return [Math.max(2,Math.floor(width*scale/2)*2),Math.max(2,Math.floor(height*scale/2)*2)];
+}
+
 // Local pitch/tempo processing. Align overlapping speech segments to reduce
 // phase cancellation and avoid the metallic sound of unaligned grains.
 function voiceDSP(input,sourceRate,semitones,tempo,effect,amount,volume,extra={}){
@@ -813,7 +826,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  const localTranscribe=freeButton('qaLocalTranscribe','Přepsat vlastní nahrávku','Transcribe your recording');
  const freeCancel=freeButton('qaFreeCancel','Zrušit výpočet','Cancel processing');freeCancel.disabled=true;
  const neuralSave=freeButton('qaNeuralSave','Uložit AI dabing WAV','Save AI narration WAV');neuralSave.disabled=true;
- const neuralInsert=freeButton('qaNeuralInsert','Vložit AI dabing na osu','Add AI narration to timeline');neuralInsert.disabled=true;
+ const neuralInsert=freeButton('qaNeuralInsert','Vložit AI dabing na časovou osu','Add AI narration to timeline');neuralInsert.disabled=true;
  const neuralAudio=document.createElement('audio');neuralAudio.controls=true;neuralAudio.hidden=true;neuralAudio.style.width='100%';
  const freeStatus=document.createElement('p');freeStatus.setAttribute('role','status');freeStatus.setAttribute('aria-live','polite');
  const freeCredits=document.createElement('small');freeCredits.textContent='Kokoro · Whisper · OPUS-MT · Apache-2.0 / MIT';
@@ -836,7 +849,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
     if(r.type==='error'){freeMessage('Místní AI selhala: '+r.message,'Local AI failed: '+r.message);return}
     if(r.type!=='result')return;
     if(r.kind==='speech'&&r.audio instanceof Float32Array&&r.rate===24000&&r.audio.length>0){
-     neuralResult={blob:wav({data:r.audio,rate:r.rate}),duration:r.audio.length/r.rate};if(neuralURL)URL.revokeObjectURL(neuralURL);neuralURL=URL.createObjectURL(neuralResult.blob);neuralAudio.src=neuralURL;neuralAudio.hidden=false;freeBusy(false);freeMessage('AI dabing vytvořen · '+neuralResult.duration.toFixed(1)+' s','AI narration generated · '+neuralResult.duration.toFixed(1)+' s');
+     neuralResult={blob:wav({data:r.audio,rate:r.rate}),duration:r.audio.length/r.rate};if(neuralURL)URL.revokeObjectURL(neuralURL);neuralURL=URL.createObjectURL(neuralResult.blob);neuralAudio.src=neuralURL;neuralAudio.hidden=false;freeBusy(false);freeMessage('AI dabing vytvořen · '+neuralResult.duration.toFixed(1)+' s. Nyní použij Spojit dabing s videem.','AI narration generated · '+neuralResult.duration.toFixed(1)+' s. Now select Combine narration with video.');
     }else if(r.kind==='translation'&&typeof r.text==='string'){
      translatedPreview.textContent=r.text;translatedPreview.hidden=false;useTranslation.hidden=false;const target=job.pair.split('-')[1];useTranslation.onclick=()=>{speechInput.value=r.text;speechLanguage.value=target;speechLanguage.dispatchEvent(new Event('change'));freeMessage('Překlad vložen do dabingu.','Translation inserted into narration.')};freeMessage('Místní překlad dokončen.','Local translation completed.');
     }else if(r.kind==='transcription'&&typeof r.text==='string'){
@@ -854,6 +867,74 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  let neuralRequestId=null;
  neuralSave.onclick=async()=>{if(!neuralResult||freeSaving)return;freeSaving=true;freeBusy(!!freeWorker);const result=neuralResult;try{neuralRequestId=neuralRequestId||nextVoiceRequestId();const info=await window.QAVoiceAccess.consume(neuralRequestId);neuralRequestId=null;if(!info.allowed){freeMessage('Limit stažení podle tvé licence byl vyčerpán.','Your license download limit has been reached.');return}download(result.blob,'qa-neural-narration.wav');freeMessage('WAV připraven ke stažení.','WAV ready to download.')}catch{freeMessage('Oprávnění ke stažení se nepodařilo ověřit.','Could not verify download access.')}finally{freeSaving=false;freeBusy(!!freeWorker)}};
  window.addEventListener('pagehide',()=>{endFree();if(neuralURL)URL.revokeObjectURL(neuralURL)});
+
+ // Direct one-video + one narration export; independent of the full timeline exporter.
+ const dubPanel=document.createElement('section');dubPanel.id='qaDubPanel';dubPanel.style.cssText='display:grid;gap:6px;border:1px solid #8573ad;border-radius:10px;padding:8px;margin-top:8px';
+ const dubTitle=document.createElement('strong');dubTitle.dataset.cs='Spojit dabing s videem';dubTitle.dataset.en='Combine narration with video';dubPanel.append(dubTitle);
+ function dubField(cs,en,el){const l=document.createElement('label'),span=document.createElement('span');span.dataset.cs=cs;span.dataset.en=en;span.textContent=t(cs,en);l.append(span,el);dubPanel.append(l);return l}
+ const dubVideo=document.createElement('select');dubVideo.id='qaDubVideo';dubField('Video z časové osy','Video from timeline',dubVideo);
+ const dubFile=document.createElement('input');dubFile.type='file';dubFile.accept='video/mp4,video/webm';dubFile.id='qaDubFile';dubField('Nebo vyber video ze zařízení','Or choose video from device',dubFile);
+ const dubAudioFile=document.createElement('input');dubAudioFile.type='file';dubAudioFile.accept='audio/*';dubAudioFile.id='qaDubAudioFile';dubField('Vlastní dabing (nepovinný, nahradí AI hlas)','Own narration (optional, replaces AI voice)',dubAudioFile);
+ const dubFit=document.createElement('input');dubFit.type='checkbox';dubFit.checked=true;dubFit.id='qaDubFit';dubField('Přizpůsobit délku dabingu videu','Fit narration to video duration',dubFit);
+ const dubVolume=document.createElement('input');dubVolume.type='range';dubVolume.min='0';dubVolume.max='100';dubVolume.value='15';dubVolume.id='qaDubOriginalVolume';const dubVolumeLabel=dubField('Hlasitost původního videa (%)','Original video volume (%)',dubVolume);
+ const dubVolOut=document.createElement('output');dubVolOut.textContent='15%';dubVolumeLabel.append(dubVolOut);dubVolume.oninput=()=>{dubVolOut.textContent=dubVolume.value+'%'};
+ const dubNote=document.createElement('p');dubNote.dataset.cs='Vyber video a vytvoř AI dabing, nebo přidej vlastní zvuk. Spojení probíhá v zařízení, nejvýše 120 sekund a 1280 px na delší straně. Výstup WebM nebo MP4 podle prohlížeče.';dubNote.dataset.en='Choose a video and generate narration, or select your own audio. Export is local, up to 120 seconds and 1280 px on the longer side. WebM or MP4 depending on browser.';dubPanel.append(dubNote);
+ const dubButtons=document.createElement('div');dubButtons.className='qpActions';dubPanel.append(dubButtons);
+ function dubButton(id,cs,en){const b=document.createElement('button');b.type='button';b.id=id;b.dataset.cs=cs;b.dataset.en=en;b.textContent=t(cs,en);dubButtons.append(b);return b}
+ const dubExport=dubButton('qaDubExport','Spojit a uložit video s dabingem','Combine and save narrated video');
+ const dubCancel=dubButton('qaDubCancel','Zrušit export','Cancel export');dubCancel.disabled=true;
+ const dubStatus=document.createElement('p');dubStatus.setAttribute('role','status');dubPanel.append(dubStatus);
+ // Keep this action visible next to the generated narration, not behind the timeline.
+ freeAI.after(dubPanel);
+ let dubJob=null;
+ function dubMessage(cs,en){dubStatus.textContent=t(cs,en)}
+ function refreshDubVideos(){
+  const previous=dubVideo.value,available=clips.filter(c=>c.ready&&['video','motion'].includes(c.track));
+  dubVideo.replaceChildren(new Option(t('Vyber video','Choose video'),''));
+  for(const c of available)dubVideo.add(new Option(c.name+' · '+c.len.toFixed(1)+' s',String(c.id)));
+  if(available.some(c=>String(c.id)===previous))dubVideo.value=previous;else if(available.length===1)dubVideo.value=String(available[0].id);
+ }
+ function dubState(busy){dubExport.disabled=busy;dubCancel.disabled=!busy;for(const el of [dubVideo,dubFile,dubAudioFile,dubFit,dubVolume])el.disabled=busy}
+ function dubWaitMedia(el){return new Promise((resolve,reject)=>{let timer;const clean=()=>{clearTimeout(timer);el.removeEventListener('loadeddata',ok);el.removeEventListener('error',bad)};const ok=()=>{clean();resolve()};const bad=()=>{clean();reject(Error('media'))};if(el.readyState>=2){ok();return}el.addEventListener('loadeddata',ok,{once:true});el.addEventListener('error',bad,{once:true});timer=setTimeout(bad,15000)})}
+ function dubSeek(el,time){if(Math.abs(el.currentTime-time)<.02)return Promise.resolve();return new Promise((resolve,reject)=>{let timer;const done=()=>{clearTimeout(timer);el.removeEventListener('seeked',done);resolve()};el.addEventListener('seeked',done,{once:true});timer=setTimeout(()=>{el.removeEventListener('seeked',done);reject(Error('seek'))},10000);el.currentTime=time})}
+ function dubCleanup(j){if(j.cleaned)return;j.cleaned=true;clearTimeout(j.timer);cancelAnimationFrame(j.raf);for(const m of [j.video,j.audio]){if(m){m.pause();m.removeAttribute('src');m.load();m.remove()}}for(const stream of [j.stream,j.mix?.stream])stream?.getTracks().forEach(x=>x.stop());j.ac?.close().catch(()=>{});for(const u of j.urls||[])URL.revokeObjectURL(u);if(dubJob===j){dubJob=null;dubState(false)}}
+ function dubAbort(j){if(!j)return;j.cancelled=true;if(j.rec&&j.rec.state!=='inactive')try{j.rec.stop()}catch{}dubCleanup(j)}
+ dubCancel.onclick=()=>{dubAbort(dubJob);dubMessage('Export zrušen.','Export cancelled.')};
+ dubExport.onclick=async()=>{
+  if(dubJob)return;const chosen=clips.find(c=>String(c.id)===dubVideo.value&&c.ready&&['video','motion'].includes(c.track)),file=dubFile.files?.[0]||chosen?.file,audio=dubAudioFile.files?.[0]||neuralResult?.blob;
+  if(!file||!audio){dubMessage('Vyber video a vytvoř AI dabing nebo nahraj vlastní zvuk.','Choose a video and generate AI narration or select audio.');return}
+  if(file.size>60*1024*1024||audio.size>30*1024*1024){dubMessage('Video může mít max. 60 MB a zvuk 30 MB.','Video limit is 60 MB; audio limit is 30 MB.');return}
+  if(!window.MediaRecorder||!window.AudioContext||!HTMLCanvasElement.prototype.captureStream){dubMessage('Tento prohlížeč nepodporuje společný export.','This browser cannot export combined media.');return}
+  const j={urls:[],cancelled:false,cleaned:false};dubJob=j;dubState(true);dubMessage('Připravuji video a dabing…','Preparing video and narration…');
+  try{
+   j.ac=new AudioContext();await j.ac.resume();if(j.cancelled)return;
+   if(await window.qaCheckEditorAccess?.()!==true)throw Error('access');if(j.cancelled)return;
+   stop();stopSound();cancelVoice();neuralAudio.pause();
+   function media(tag,blob){const el=document.createElement(tag),url=URL.createObjectURL(blob);j.urls.push(url);el.preload='auto';el.playsInline=true;el.style.cssText='position:fixed;left:-10000px;top:0;width:2px;height:2px;pointer-events:none';document.body.append(el);el.src=url;return el}
+   const v=j.video=media('video',file),a=j.audio=media('audio',audio);
+   await Promise.all([dubWaitMedia(v),dubWaitMedia(a)]);if(j.cancelled)return;
+   const start=dubFile.files?.[0]?0:(chosen?.offset||0),length=dubFile.files?.[0]?v.duration:Math.min(chosen.len,v.duration-start);
+   const timing=qaDubTiming(length,a.duration,dubFit.checked);await dubSeek(v,start);if(j.cancelled)return;
+   a.playbackRate=timing.rate;a.preservesPitch=true;
+   const c=document.createElement('canvas');[c.width,c.height]=qaDubSize(v.videoWidth,v.videoHeight);const cx=c.getContext('2d',{alpha:false});cx.drawImage(v,0,0,c.width,c.height);
+   const mix=j.mix=j.ac.createMediaStreamDestination(),original=j.ac.createMediaElementSource(v),narration=j.ac.createMediaElementSource(a),gain=j.ac.createGain();gain.gain.value=Number(dubVolume.value)/100;original.connect(gain);gain.connect(mix);narration.connect(mix);
+   const stream=j.stream=c.captureStream(25);for(const track of mix.stream.getAudioTracks())stream.addTrack(track);
+   const mime=['video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm','video/mp4'].find(x=>MediaRecorder.isTypeSupported(x));
+   if(!mime)throw Error('format');
+   const rec=j.rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:3500000,audioBitsPerSecond:128000}),chunks=[];
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+   rec.onerror=()=>{if(j.cancelled)return;dubAbort(j);dubMessage('Export videa selhal.','Video export failed.')};
+   rec.onstop=()=>{const result=j.cancelled?null:new Blob(chunks,{type:rec.mimeType||mime});dubCleanup(j);if(!result)return;if(!result.size){dubMessage('Výstup je prázdný.','Export is empty.');return}const name='QA-video-s-dabingem.'+(result.type.includes('mp4')?'mp4':'webm');download(result,name);window.dispatchEvent(new CustomEvent('qa:export-ready',{detail:{blob:result,name}}));dubMessage('Video s dabingem uloženo.','Narrated video saved.')};
+   const finish=()=>{if(j.cancelled||j.finishing)return;j.finishing=true;cancelAnimationFrame(j.raf);v.pause();a.pause();if(rec.state!=='inactive')rec.stop()};
+   v.addEventListener('ended',finish,{once:true});
+   const draw=()=>{if(j.cancelled||j.finishing)return;cx.drawImage(v,0,0,c.width,c.height);const elapsed=v.currentTime-start;if(elapsed>=timing.duration-.04){finish();return}if(!a.ended&&Math.abs(a.currentTime-elapsed*timing.rate)>.5)try{a.currentTime=Math.max(0,Math.min(a.duration,elapsed*timing.rate))}catch{}dubMessage('Spojuji video… '+Math.min(99,Math.round(elapsed/timing.duration*100))+' %','Combining video… '+Math.min(99,Math.round(elapsed/timing.duration*100))+' %');j.raf=requestAnimationFrame(draw)};
+   rec.start(500);await Promise.all([v.play(),a.play()]);if(j.cancelled)return;j.raf=requestAnimationFrame(draw);
+   j.timer=setTimeout(()=>{if(!j.finishing&&!j.cancelled){dubAbort(j);dubMessage('Export se nedokončil. Ponech stránku otevřenou.','Export did not finish. Keep the page open.')}},(timing.duration+20)*1000);
+  }catch(e){if(j.cancelled)return;dubAbort(j);const msg=String(e?.message||e);if(msg==='fit')dubMessage('Dabing je příliš dlouhý nebo krátký pro zvolené přizpůsobení. Uprav text, délku videa nebo vypni přizpůsobení.','Narration cannot fit at 0.5–2× speed. Adjust the script or video, or turn off fitting.');else if(msg==='duration')dubMessage('Video i dabing musí mít nejvýše 120 sekund.','Video and narration must each be at most 120 seconds.');else if(msg==='access')dubMessage('Přístup k editoru není ověřen.','Editor access is not verified.');else dubMessage('Spojení se nepodařilo. Zkontroluj formát videa a zvuku.','Could not combine media. Check video and audio formats.')}
+ };
+ dubVideo.onfocus=refreshDubVideos;dubFile.onchange=()=>{if(dubFile.files?.[0])dubVideo.value=''};dubVideo.onchange=()=>{if(dubVideo.value)dubFile.value=''};
+ window.addEventListener('pagehide',()=>dubAbort(dubJob));
+
 
  // Independent image inference UI; no network request until user starts a model.
  const qaPhotoAI=document.createElement('details');qaPhotoAI.id='qaPhotoAI';qaPhotoAI.className='qpVoiceAdvanced';
@@ -935,7 +1016,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  });
  window.addEventListener('qa:motion-import',e=>{if(e.detail?.file)addFile('motion',e.detail.file,e.detail.file.name||'Motion.webm',e.detail.duration)});
  function remove(id){stop();const c=clips.find(x=>x.id===id);if(!c)return;c.el.pause?.();URL.revokeObjectURL(c.url);clips=clips.filter(x=>x!==c);render();qaScheduleClipsSave()}
- function render(){const d=duration();q('qpSeek').max=d;position=Math.min(position,d);q('qpSeek').value=position;clock();const lanes=q('qpLanes');lanes.replaceChildren();for(const track of tracks){const lane=document.createElement('div');lane.className='qpLane';const title=document.createElement('span');title.textContent=label(track);const rail=document.createElement('div');rail.className='qpRail';for(const c of clips.filter(x=>x.track===track)){const b=document.createElement('div');b.className='qpBlock';b.style.cssText='left:'+c.start/d*100+'%;width:'+c.len/d*100+'%;background:'+colors[track];b.textContent=c.name;rail.append(b)}lane.append(title,rail);lanes.append(lane)}
+ function render(){refreshDubVideos();const d=duration();q('qpSeek').max=d;position=Math.min(position,d);q('qpSeek').value=position;clock();const lanes=q('qpLanes');lanes.replaceChildren();for(const track of tracks){const lane=document.createElement('div');lane.className='qpLane';const title=document.createElement('span');title.textContent=label(track);const rail=document.createElement('div');rail.className='qpRail';for(const c of clips.filter(x=>x.track===track)){const b=document.createElement('div');b.className='qpBlock';b.style.cssText='left:'+c.start/d*100+'%;width:'+c.len/d*100+'%;background:'+colors[track];b.textContent=c.name;rail.append(b)}lane.append(title,rail);lanes.append(lane)}
   const list=q('qpClips');list.replaceChildren();for(const c of clips){const item=document.createElement('div');item.className='qpClip';const title=document.createElement('strong');title.textContent=label(c.track)+' · '+c.name;item.append(title);const grid=document.createElement('div');grid.className='qpGrid';for(const [key,a,b,min,max,step] of [['start','Start na ose (s)','Timeline start (s)',0,MAX-.2,.1],['offset','Začátek zdroje (s)','Source start (s)',0,Math.max(0,c.source-.2),.1],['len','Délka (s)','Length (s)',.2,Math.min(MAX,c.source),.1],['volume','Hlasitost','Volume',0,1,.1]]){if(c.track==='image'&&['offset','volume'].includes(key))continue;const l=document.createElement('label');l.textContent=t(a,b);const inp=document.createElement('input');inp.type='number';inp.min=min;inp.max=max;inp.step=step;inp.value=Number(c[key].toFixed(2));inp.disabled=!c.ready;inp.onchange=()=>{stop();c[key]=clamp(inp.value,min,max);c.len=Math.max(.2,Math.min(c.len,MAX-c.start,c.source-c.offset));render();qaScheduleClipsSave()};l.append(inp);grid.append(l)}const del=document.createElement('button');del.type='button';del.textContent=t('Odebrat','Remove');del.onclick=()=>remove(c.id);item.append(grid,del);list.append(item)}
  }
  function clock(){q('qpTime').textContent=position.toFixed(1)+' / '+duration().toFixed(0)+' s';q('qpSeek').value=position}
