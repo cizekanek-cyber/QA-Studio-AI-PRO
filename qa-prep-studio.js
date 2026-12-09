@@ -865,7 +865,12 @@ q('qaCutSave').onclick=async()=>{
   qaFinalExportUrl=URL.createObjectURL(blob);
   const link=q('qaFinalDownload');link.href=qaFinalExportUrl;link.download='QA-Studio-sestrih.'+(blob.type.includes('mp4')?'mp4':'webm');link.hidden=false;link.focus();
   status('Video je připravené. Klepni na Stáhnout hotové video.','Video is ready. Tap Download final video.');
- }catch(e){if(!controller.signal.aborted)status('Sestřih se nepodařilo uložit. Zkontroluj formát klipů a nech stránku otevřenou.','Could not save edited video. Check formats and keep this page open.');}
+ }catch(e){
+  if(!controller.signal.aborted){
+   if(e?.message==='format')status('Tenhle prohlížeč neumí vytvořit soubor videa. Pro export zkus aktuální Chrome na počítači.','This browser cannot create a video file. For exporting, try an up-to-date desktop Chrome.');
+   else status('Sestřih se nepodařilo uložit. Zkontroluj formát klipů a nech stránku otevřenou.','Could not save edited video. Check formats and keep this page open.');
+  }
+ }
  finally{qaExportJob=null;qaCutState();}
 };
 q('qaCutCancel').onclick=()=>{qaExportJob?.abort();status('Export zrušen.','Export cancelled.');};
@@ -1062,7 +1067,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
   qaBarState();
  };
  for(const name of ['loadeddata','emptied','enterpictureinpicture','leavepictureinpicture'])player.addEventListener(name,qaBarState);
- function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+ function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
  q('qpSaveImage').onclick=()=>{if(image)cv.toBlob(b=>{if(b)download(b,'qa-prepared-image.png')},'image/png')};
  q('qpImageClip').onclick=()=>{if(image)cv.toBlob(b=>{if(b)addFile('image',b,'Image.png')},'image/png')};
  function getAudio(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Audio unavailable');return audioContext||(audioContext=new C())}
