@@ -21,7 +21,7 @@ html,body{width:100%;height:100%;margin:0;background:#090c19;color:#fff}
 <body>
 <dialog id="qaInstallHelp" style="max-width:350px;background:#15151a;color:#fff;border:1px solid #b89450;border-radius:14px;padding:20px;font:16px system-ui"><h2></h2><p></p><button type="button"></button></dialog>
 <div id="notice">Loading QA Studio AI PRO…</div>
-<iframe id="app" src="./index-1.html?v=20261206-vip-cenik" title="QA Studio AI PRO" allow="web-share; microphone"></iframe>
+<iframe id="app" src="./index-1.html?v=20261209-vip-monthly" title="QA Studio AI PRO" allow="web-share; microphone"></iframe>
 <script src="./qa-install.js?v=20261127-install01"></script>
 <script>
 if(location.hash.includes('access_token=')||location.search.includes('error_code=')){
@@ -30,7 +30,7 @@ if(location.hash.includes('access_token=')||location.search.includes('error_code
 (function(){
 'use strict';
 const f=document.getElementById('app'),n=document.getElementById('notice');
-if(location.search||location.hash){const q=new URLSearchParams(location.search);q.delete('v');f.src='./index-1.html?v=20261206-vip-cenik'+(q.size?'&'+q.toString():'')+location.hash;}
+if(location.search||location.hash){const q=new URLSearchParams(location.search);q.delete('v');f.src='./index-1.html?v=20261209-vip-monthly'+(q.size?'&'+q.toString():'')+location.hash;}
 f.addEventListener('load',async function(){
  try{
    const doc=f.contentDocument;
@@ -47,7 +47,7 @@ f.addEventListener('load',async function(){
    if(!doc.defaultView.QAAuthCore){const core=doc.createElement('script');core.src='./qa-auth-core.js?v=20261123-core02';core.dataset.qaCore='true';await loadModule(core)}
    if(!doc.querySelector('script[data-qa-account]')){const account=doc.createElement('script');account.src='./qa-account.js?v=20261202-vip1';account.dataset.qaAccount='true';await loadModule(account)}
    if(!doc.querySelector('script[data-qa-social]')){const social=doc.createElement('script');social.src='./qa-social.js?v=20261123-social1';social.dataset.qaSocial='true';await loadModule(social);}
-   if(!doc.querySelector('script[data-qa-plans]')){const plans=doc.createElement('script');plans.src='./qa-plans.js?v=20261203-vip-return';plans.dataset.qaPlans='true';await loadModule(plans);}
+   if(!doc.querySelector('script[data-qa-plans]')){const plans=doc.createElement('script');plans.src='./qa-plans.js?v=20261209-vip-monthly';plans.dataset.qaPlans='true';await loadModule(plans);}
    if(!doc.querySelector('script[data-qa-voice-access]')){const voiceAccess=doc.createElement('script');voiceAccess.src='./qa-voice-access.js?v=20261127-trial01';voiceAccess.dataset.qaVoiceAccess='true';await loadModule(voiceAccess);}
    if(!doc.querySelector('script[data-qa-cutouts]')){const cutouts=doc.createElement('script');cutouts.src='./qa-cutouts.js?v=20261208-cutout-labels';cutouts.dataset.qaCutouts='true';await loadModule(cutouts);}
    if(!doc.querySelector('script[data-qa-start]')){const start=doc.createElement('script');start.src='./qa-start.js?v=20261123-funny01';start.dataset.qaStart='true';await loadModule(start);}
@@ -58,13 +58,13 @@ f.addEventListener('load',async function(){
    if(!doc.querySelector('script[data-qa-prep]')){const prep=doc.createElement('script');prep.src='./qa-prep-studio.js?v=20261204-scene';prep.dataset.qaPrep='true';await loadModule(prep);}
    if(!doc.querySelector('script[data-qa-3d]')){const s=doc.createElement('script');s.src='./qa-3d-motion.js?v=20261201-homeplayer5';s.dataset.qa3d='true';await loadModule(s);}
    if(!doc.querySelector('script[data-qa-help]')){const help=doc.createElement('script');help.src='./qa-help.js?v=20261123-onboard01';help.dataset.qaHelp='true';help.onerror=()=>console.error('Nápovědu nebylo možné načíst');await loadModule(help);}
-   if(!doc.querySelector('script[data-qa-pricing-fix]')){const pricing=doc.createElement('script');pricing.src='./qa-pricing-fix.js?v=20261202-vip1';pricing.dataset.qaPricingFix='true';pricing.onerror=()=>console.error('Ceník se nepodařilo aktualizovat');await loadModule(pricing);}
+   if(!doc.querySelector('script[data-qa-pricing-fix]')){const pricing=doc.createElement('script');pricing.src='./qa-pricing-fix.js?v=20261209-vip-monthly';pricing.dataset.qaPricingFix='true';pricing.onerror=()=>console.error('Ceník se nepodařilo aktualizovat');await loadModule(pricing);}
    if(!doc.querySelector('script[data-qa-i18n]')){const i18n=doc.createElement('script');i18n.src='./qa-i18n.js?v=20261208-cutout-labels';i18n.dataset.qaI18n='true';await loadModule(i18n);}
    if(!doc.querySelector('script[data-qa-prompts]')){const prompts=doc.createElement('script');prompts.src='./qa-prompts.js?v=20261125-prompts01';prompts.dataset.qaPrompts='true';await loadModule(prompts);}
    if(!doc.querySelector('script[data-qa-external-ai]')){const ext=doc.createElement('script');ext.src='./qa-external-ai.js?v=20261202-vip1';ext.dataset.qaExternalAi='true';await loadModule(ext);}
    if(!doc.querySelector('script[data-qa-branding]')){const art=doc.createElement('script');art.src='./qa-branding-art.js?v=20261127-brand05';art.dataset.qaBranding='true';await loadModule(art);}
    if(!doc.querySelector('script[data-qa-shared-library]')){const lib=doc.createElement('script');lib.src='./qa-shared-library.js?v=20261202-vip1';lib.dataset.qaSharedLibrary='true';await loadModule(lib);}
-   if(!doc.querySelector('script[data-qa-landing]')){const landing=doc.createElement('script');landing.src='./qa-landing.js?v=20261202-vip1';landing.dataset.qaLanding='true';landing.onerror=()=>console.error('Promotional homepage failed to load');await loadModule(landing);}
+   if(!doc.querySelector('script[data-qa-landing]')){const landing=doc.createElement('script');landing.src='./qa-landing.js?v=20261209-vip-monthly';landing.dataset.qaLanding='true';landing.onerror=()=>console.error('Promotional homepage failed to load');await loadModule(landing);}
    if(!doc.querySelector('script[data-qa-creator]')){const creator=doc.createElement('script');creator.src='./qa-creator-tools.js?v=20261202-vip1';creator.dataset.qaCreator='true';await loadModule(creator);}
    const deadline=Date.now()+6000;while(!doc.querySelector('#qlaNewLanding .qaHomeShell')&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));
    if(doc.querySelector('#qlaNewLanding .qaHomeShell')){doc.querySelector('.nav button[data-tab="qaWelcome"]')?.click();doc.defaultView.scrollTo(0,0);n.style.display='none';window.qaAttachInstall?.();const requested=new URLSearchParams(location.search).get('studio');if(['image','sound','voice','video','motion','editor'].includes(requested)){doc.defaultView.qaOpenEditorMode?.(requested)}else if(requested==='library'){doc.defaultView.qaOpenSharedLibrary?.('all','all')}else if(!doc.defaultView.qaShowEditorCheckoutReturn||!new URLSearchParams(location.search).has('editor_payment')){doc.querySelector('.nav button[data-tab="qaWelcome"]')?.click()}else{void doc.defaultView.qaShowEditorCheckoutReturn()}}else{n.replaceChildren();const msg=document.createElement('p');msg.textContent='Nová domovská stránka se nenačetla. / Dashboard failed to load.';const retry=document.createElement('button');retry.textContent='Zkusit znovu / Retry';retry.onclick=()=>location.reload();const fallback=document.createElement('button');fallback.textContent='Otevřít dostupný editor / Open editor';fallback.onclick=()=>{n.style.display='none'};n.append(msg,retry,fallback)}

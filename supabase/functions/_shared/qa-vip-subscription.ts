@@ -14,13 +14,33 @@ export async function vipStripe(path:string, body?:URLSearchParams, idempotencyK
 export function vipEnabled(){return Deno.env.get('QA_VIP_SUBSCRIPTION_ENABLED')==='true'}
 const uidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const objectId=(value:any,prefix:string)=>typeof value==='string'&&value.startsWith(prefix)&&/^[A-Za-z0-9_]+$/.test(value)?value:null;
+const portalConfiguration = () => objectId(Deno.env.get('QA_VIP_PORTAL_CONFIGURATION'), 'bpc_');
+export async function vipPortalCustomer(db:any, uid:string) {
+ if (!portalConfiguration() || !uidPattern.test(uid)) return null;
+ const {data,error} = await db.from('qa_subscriptions')
+  .select('stripe_customer_id').eq('user_id',uid).eq('plan','vip_month')
+  .not('stripe_customer_id','is',null).order('updated_at',{ascending:false}).limit(1).maybeSingle();
+ if(error) throw error;
+ return objectId(data?.stripe_customer_id,'cus_');
+}
+export async function createVipPortal(db:any, uid:string, site:string) {
+ const configuration = portalConfiguration();
+ const customer = await vipPortalCustomer(db,uid);
+ if (!customer || !configuration) throw Error('Předplatné nebylo nalezeno.');
+ const session = await vipStripe('billing_portal/sessions',
+  new URLSearchParams({configuration, customer, return_url:site}));
+ if (session.livemode !== true || session.customer !== customer ||
+     new URL(session.url).origin !== 'https://billing.stripe.com') throw Error('Unexpected portal response');
+ return {url:session.url};
+}
+export function vipPortalConfigured() {return Boolean(portalConfiguration());}
 export async function createVipCheckout(db:any,user:any,site:string){
- if(!vipEnabled()||!user.email_confirmed_at||!uidPattern.test(user.id))throw Error('Předplatné není dostupné');
+ if(!vipEnabled()||!vipPortalConfigured()||user.is_anonymous===true||!user.email_confirmed_at||!uidPattern.test(user.id))throw Error('Předplatné není dostupné');
  const {data:existing,error}=await db.from('qa_subscriptions').select('status').eq('user_id',user.id).eq('plan','vip_month');
  if(error)throw error;
  if(existing?.some((x:any)=>['active','trialing','past_due','incomplete'].includes(x.status)))throw Error('Předplatné již existuje');
  const separator=site.includes('?')?'&':'?';
- const params=new URLSearchParams({mode:'subscription','line_items[0][price]':VIP_PRICE_ID,'line_items[0][quantity]':'1','payment_method_types[0]':'card',client_reference_id:user.id,customer_email:user.email,success_url:site+separator+'editor_payment=success&session_id={CHECKOUT_SESSION_ID}',cancel_url:site+separator+'editor_payment=cancel','metadata[kind]':'vip_subscription','metadata[user_id]':user.id,'metadata[plan]':'vip_month','subscription_data[metadata][kind]':'vip_subscription','subscription_data[metadata][user_id]':user.id,'subscription_data[metadata][plan]':'vip_month'});
+ const params=new URLSearchParams({mode:'subscription','consent_collection[terms_of_service]':'required','line_items[0][price]':VIP_PRICE_ID,'line_items[0][quantity]':'1',client_reference_id:user.id,customer_email:user.email,success_url:site+separator+'editor_payment=success&session_id={CHECKOUT_SESSION_ID}',cancel_url:site+separator+'editor_payment=cancel','metadata[kind]':'vip_subscription','metadata[user_id]':user.id,'metadata[plan]':'vip_month','subscription_data[metadata][kind]':'vip_subscription','subscription_data[metadata][user_id]':user.id,'subscription_data[metadata][plan]':'vip_month'});
  const session=await vipStripe('checkout/sessions',params,'qa-vip-'+user.id+'-'+Math.floor(Date.now()/3600000));
  if(session.livemode!==true||session.mode!=='subscription'||!String(session.url).startsWith('https://checkout.stripe.com/'))throw Error('Unexpected checkout response');
  return {test_only:false,url:session.url,checkout_session_id:session.id};

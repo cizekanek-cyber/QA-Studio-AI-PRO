@@ -1,5 +1,5 @@
 import {handleVipEvent} from '../_shared/qa-vip-subscription.ts';
-import {db} from './_shared/qa.ts';
+import {db} from '../_shared/qa.ts';
 function toHex(u:Uint8Array){return Array.from(u,b=>b.toString(16).padStart(2,'0')).join('')}
 function equal(a:string,b:string){if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
 async function verify(body:string,sig:string,key:string){const parts=sig.split(',');const t=parts.find(x=>x.trim().startsWith('t='))?.trim().slice(2);const signatures=parts.filter(x=>x.trim().startsWith('v1=')).map(x=>x.trim().slice(3));if(!t||!/^\d+$/.test(t)||Math.abs(Date.now()/1000-Number(t))>300||!signatures.length)return false;const h=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);const d=await crypto.subtle.sign('HMAC',h,new TextEncoder().encode(t+'.'+body));return signatures.some(s=>equal(s,toHex(new Uint8Array(d))))}

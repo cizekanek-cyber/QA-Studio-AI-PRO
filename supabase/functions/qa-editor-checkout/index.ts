@@ -1,5 +1,5 @@
-import {createVipCheckout,vipEnabled,vipPurchaseStatus} from '../_shared/qa-vip-subscription.ts';
-import {userFrom,json,preflight,respondError,stripe,SITE_URL,isOwner,entitlement} from './_shared/qa.ts';
+import {createVipCheckout,createVipPortal,vipPortalConfigured,vipPortalCustomer,vipEnabled,vipPurchaseStatus} from '../_shared/qa-vip-subscription.ts';
+import {userFrom,json,preflight,respondError,stripe,SITE_URL,isOwner,entitlement} from '../_shared/qa.ts';
 function liveApiKey() {
  const key = Deno.env.get('QA_EDITOR_STRIPE_LIVE_KEY') || '';
  return /^(sk|rk)_live_[A-Za-z0-9]+$/.test(key) ? key : '';
@@ -7,7 +7,7 @@ function liveApiKey() {
 function liveReady() {
  return Deno.env.get('QA_EDITOR_LIVE_ENABLED') === 'true' &&
   Deno.env.get('QA_PHOTO_VIP_ENABLED') === 'true' &&
-  Boolean(liveApiKey()) && (Deno.env.get('QA_EDITOR_LIVE_WEBHOOK_SECRET') || '').startsWith('whsec_');
+  Boolean(liveApiKey()) && vipPortalConfigured() && (Deno.env.get('QA_EDITOR_LIVE_WEBHOOK_SECRET') || '').startsWith('whsec_');
 }
 async function liveStripe(path:string,body?:URLSearchParams){
  const key=liveApiKey();if(!key)throw Error('Live payment not configured');
@@ -40,11 +40,12 @@ Deno.serve(async(req:Request)=>{
    if(error||oe)throw Error('License query failed');
    const live=(grants||[]).find(x=>x.livemode===true),test=rights.is_admin?(grants||[]).find(x=>x.livemode===false):null;
    const enabled=liveReady()&&vipEnabled()?(offers||[]).filter(x=>x.checkout_enabled&&x.plan==='editor_month').map(x=>x.plan):[];
-   return json(req,{is_admin:rights.is_admin,editor_active:Boolean(rights.plus||live),editor_until:rights.is_admin?null:[live?.expires_at,rights.plus_until].filter(Boolean).sort().at(-1)||null,test_until:test?.expires_at||null,test_available:rights.is_admin&&(Deno.env.get('STRIPE_SECRET_KEY')||'').startsWith('sk_test_'),checkout_live:enabled.length>0,enabled_plans:enabled});
+   return json(req,{is_admin:rights.is_admin,editor_active:Boolean(rights.plus||live),editor_until:rights.is_admin?null:[live?.expires_at,rights.plus_until].filter(Boolean).sort().at(-1)||null,test_until:test?.expires_at||null,test_available:rights.is_admin&&(Deno.env.get('STRIPE_SECRET_KEY')||'').startsWith('sk_test_'),checkout_live:enabled.length>0,enabled_plans:enabled,subscription_manageable:Boolean(liveApiKey()&&user.email_confirmed_at&&!user.is_anonymous&&await vipPortalCustomer(db,user.id))});
   }
   const test=body.action==='test'||body.action==='verify_test';
   if(test&&(!isOwner(user.id)||!(Deno.env.get('STRIPE_SECRET_KEY')||'').startsWith('sk_test_')))return json(req,{error:'Test je dostupný pouze správci.'},403);
-  if(!user.email||!user.email_confirmed_at)return json(req,{error:'Nejprve ověřte e-mail.'},403);
+  if(user.is_anonymous||!user.email||!user.email_confirmed_at)return json(req,{error:'Nejprve ověřte e-mail.'},403);
+  if(body.action==='portal')return json(req,await createVipPortal(db,user.id,SITE_URL));
   if(body.action==='purchase_status'){
    const id=body.session_id;
    if(typeof id!=='string'||id.length>255||!/^cs_live_[A-Za-z0-9]+$/.test(id))return json(req,{error:'Neplatná platební relace'},400);

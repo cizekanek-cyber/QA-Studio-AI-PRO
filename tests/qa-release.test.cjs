@@ -235,13 +235,13 @@ test('Creator tools keep the free path local and require a server decision for V
  assert.match(sw,/'\.\/qa-creator-tools\.js'/);
 });
 
-test('VIP launch previews one non-recurring 99 CZK offer and routes checkout through the server',()=>{
+test('VIP launch previews one recurring 100 CZK offer and routes checkout through the server',()=>{
  const plans=file('qa-plans.js'),landing=file('qa-landing.js'),terms=file('licenses.html');
- assert.match(plans,/const offers=\[\["editor_month",30,99\]\]/);
- assert.match(plans,/bez automatické obnovy/);
+ assert.match(plans,/const offers=\[\["editor_month",30,100\]\]/);
+ assert.match(plans,/automaticky obnovuje každý měsíc do zrušení/);
  assert.match(plans,/enabled_plans\?\.includes/);
- assert.match(landing,/const pricing=\[\{"key":"d30","days":30,"price":"99","id":"editor_month"\}\]/);
- assert.match(terms,/<td>QA Studio VIP<\/td><td>30<\/td><td>99 Kč<\/td>/);
+ assert.match(landing,/const pricing=\[\{"key":"d30","days":30,"price":"100","id":"editor_month"\}\]/);
+ assert.match(terms,/<td>QA Studio VIP<\/td><td>1 měsíc \/ month<\/td><td>100 Kč<\/td>/);
 });
 
 
@@ -263,7 +263,7 @@ test('A local preview background is shared with the scene exporter',()=>{
 });
 
 
-test('Direct editor fallback only advertises the approved VIP pass',()=>{
+test('Direct editor fallback only advertises a single disabled legacy offer until fallback copy is migrated',()=>{
  const fallback=file('index-1.html'),entry=file('index.html');
  const pricing=fallback.match(/<section id="pricing"[\s\S]*?<\/section>/)?.[0];
  assert.ok(pricing);
@@ -271,7 +271,7 @@ test('Direct editor fallback only advertises the approved VIP pass',()=>{
  assert.match(pricing,/Bez automatického prodlužování/);
  assert.match(pricing,/Veřejný prodej zatím není spuštěný/);
  assert.doesNotMatch(fallback,/(?:129|79|1 190) Kč|VÁNOČNÍ BALÍČEK/);
- assert.match(entry,/index-1\.html\?v=20261206-vip-cenik/);
+ assert.match(entry,/index-1\.html\?v=20261209-vip-monthly/);
 });
 
 test('Cutout translation preserves the distinct original-preview button',()=>{

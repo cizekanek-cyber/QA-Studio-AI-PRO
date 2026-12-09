@@ -1,0 +1,10 @@
+diff --git a/index-1.html b/index-1.html
+index a4b91ab..bc33459 100644
+--- a/index-1.html
++++ b/index-1.html
+@@ -46 +46 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{
+-<div class="price-card feature"><div class="price-label">QA STUDIO VIP</div><div class="price-value">99 Kč <small>/ 30 dní</small></div><p>Jeden přístup k placeným funkcím Studia a 21 VIP fotošablonám. Bez automatického prodlužování.</p><div class="price-state">Prodej připravujeme</div></div>
++<div class="price-card feature"><div class="price-label">QA STUDIO VIP</div><div class="price-value">100 Kč <small>/ měsíc</small></div><p>Jeden přístup k placeným funkcím Studia a 21 VIP fotošablonám. Předplatné se automaticky obnovuje každý měsíc.</p><div class="price-state">Prodej připravujeme</div></div>
+@@ -182 +182 @@ renderFilters();renderTemplates();renderLuxury();renderChristmas();choosePreset(
+-  <div class="qa-lib-prise"><h3>✧ PREMIUM — připravujeme</h3><p>Ukázky všech 800 scén můžeš prohlížet. Bezplatné ukázkové scénáře lze vyzkoušet nyní. Ostatní jsou označené jako PREMIUM náhled — prodej a licencování spustíme až po připojení bezpečných plateb. Neomezené použití hotových šablon bude oddělené od placeného AI generování. Připravujeme jediný VIP přístup: 99 Kč za 30 dní bez automatického prodlužování. Externí AI není v ceně.</p></div></div>`;
++  <div class="qa-lib-prise"><h3>✧ PREMIUM — připravujeme</h3><p>Ukázky všech 800 scén můžeš prohlížet. Bezplatné ukázkové scénáře lze vyzkoušet nyní. Ostatní jsou označené jako PREMIUM náhled — prodej a licencování spustíme až po připojení bezpečných plateb. Neomezené použití hotových šablon bude oddělené od placeného AI generování. Připravujeme jediný VIP přístup: 100 Kč měsíčně s automatickou obnovou. Externí AI není v ceně.</p></div></div>`;
