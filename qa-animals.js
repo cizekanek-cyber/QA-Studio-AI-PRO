@@ -314,6 +314,7 @@ q('#qslOriginalBg').onclick=()=>loadBg(selected);
 q('#qslUpload').onchange=e=>{let f=e.target.files&&e.target.files[0];if(!f)return;if(!f.type.startsWith('image/')||f.size>14e6){status('Použij PNG, WebP nebo JPG do 14 MB.');e.target.value='';return}if(overlayItems.length>=20){status('Maximum je 20 jednotlivých objektů v jedné scéně.');return}const u=URL.createObjectURL(f);URL_REVOKE.add(u);let im=new Image();im.onload=()=>{overlayItems.push({img:im,x:.5,y:.54,scale:.34,url:u});selectedOverlay=overlayItems.length-1;syncObjectControls();status('Objekt přidán. Přetáhni jej prstem nebo myší přímo ve scéně.')};im.onerror=()=>{status('Nepodařilo se načíst obrázek.');URL.revokeObjectURL(u)};im.src=u;e.target.value=''};
 window.addEventListener('qa:insert-cutout',e=>{
  const item=e.detail||{},blob=item.blob;
+ if(item.timelineOnly||document.querySelector('.qaLocalVideoPreview #qpPlayer:not([hidden])'))return;
  if(!(blob instanceof Blob)){status('Objekt nemá platný PNG soubor.');return}
  if(overlayItems.length>=20){status('Ve scéně už je 20 objektů, odeber některý před vložením dalšího.');button.click();return}
  const url=URL.createObjectURL(blob);URL_REVOKE.add(url);

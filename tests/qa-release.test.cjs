@@ -310,3 +310,17 @@ test('Approved editor layout ships responsively without deleting project content
  assert.match(creator,/qa:creator-photo/);
  assert.match(editor,/toolFold\.append\(qaImportRow,qaReplace,qaReplaceInput,qaDownloadBackground,panel\)/);
 });
+
+test('Real timeline editing splits source offsets and exports locally with an optional PNG layer',()=>{
+ const editor=file('qa-prep-studio.js'),renderer=file('qa-timeline-render.js'),html=file('index.html');
+ const split=editor.slice(editor.indexOf('function qaAtCut('),editor.indexOf('function qaCutState('));
+ const cut=new Function('const qaMinCut=.2;'+split+';return qaAtCut')();
+ assert.deepEqual(cut({ready:true,track:'video',start:2,len:5,offset:1},4),{first:2,second:3,start:4,offset:3});
+ assert.equal(cut({ready:true,track:'video',start:0,len:5,offset:0},.1),null);
+ assert.match(html,/qa-timeline-render\.js/);
+ assert.match(renderer,/canvas\.captureStream\(25\)/);
+ assert.match(renderer,/createMediaElementSource/);
+ assert.match(renderer,/for\(const a of overlays\)contain\(/);
+ assert.match(renderer,/await authorize\(\)!==true/);
+ assert.doesNotMatch(renderer,/fetch\(/);
+});

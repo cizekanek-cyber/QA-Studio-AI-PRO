@@ -52,3 +52,8 @@
 #qaPrepStudio.qaRefinedEditor .qaSelectedToolFold:not([open])>:not(summary){display:none!important}
 #qaPrepStudio.qaRefinedEditor #qaVideoActions{position:relative;z-index:11}
 #qaPrepStudio.qaRefinedEditor .qpStage .qaPersistentBackground{top:auto;bottom:0;height:calc(100% - var(--qa-toolbar-height,70px))}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCutTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;order:0}
+#qaPrepStudio.qaRefinedEditor .qaCutTools button{min-height:44px;background:#201e1e!important;color:#f6ead7!important;border:1px solid #6f5a40!important;font-size:12px!important;padding:4px!important}
+#qaPrepStudio.qaRefinedEditor .qaCutTools #qaCutSave{background:#eac484!important;color:#20180e!important}
+#qaPrepStudio.qaRefinedEditor .qaCutTools [hidden]{display:none!important}
+#qaPrepStudio .qpLane button.qpBlock[aria-pressed=true]{outline:2px solid #f4cd8a;outline-offset:1px}
