@@ -298,3 +298,15 @@ test('Video frame actions are permanent Studio controls with safe browser fallba
  assert.match(editor,/document\.pictureInPictureEnabled/);
  assert.match(html,/clipboard-write; picture-in-picture/);
 });
+
+test('Approved editor layout ships responsively without deleting project content',()=>{
+ const css=file('qa-final-layout.css'),index=file('index.html'),editor=file('qa-prep-studio.js'),library=file('qa-shared-library.js'),creator=file('qa-creator-tools.js');
+ assert.match(index,/qa-final-layout\.css/);
+ assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+ assert.match(css,/@media\(min-width:950px\)/);
+ assert.match(library,/createElement\('details'\);inline.id='qaInlineLibrary'/);
+ assert.match(editor,/qaTimelinePreview\(d\)/);assert.match(editor,/media\.currentTime=frameTime/);
+ assert.match(creator,/controls\.append\(importVideo,importPhoto,firefly/);
+ assert.match(creator,/qa:creator-photo/);
+ assert.match(editor,/toolFold\.append\(qaImportRow,qaReplace,qaReplaceInput,qaDownloadBackground,panel\)/);
+});
