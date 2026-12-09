@@ -157,7 +157,7 @@ test('Owner upload can recover retained ZIP and skip confirmed assets',()=>{cons
 
 test('Voice DSP processes recording pitch and tempo and exports effects locally',()=>{const s=file('qa-prep-studio.js');const fn=s.slice(s.indexOf('function voiceDSP('),s.indexOf('let tries=0;'));const out=vm.runInNewContext('const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number(v)||0));'+fn+';const input=Float32Array.from({length:3200},(_,i)=>.3*Math.sin(2*Math.PI*200*i/32000));[voiceDSP(input,32000,0,1,"none",0,1),voiceDSP(input,32000,7,1,"robot",1,1),voiceDSP(input,32000,0,.8,"none",0,1)]');assert.equal(out[0].data.length,3200);assert.equal(out[1].data.length,3200);assert.equal(out[2].data.length,4000);assert(out[1].data.every(Number.isFinite));assert(out[1].data.some((v,i)=>Math.abs(v-out[0].data[i])>.03));assert.match(s,/qa-edited-voice\.wav/);assert.match(s,/addFile\('voice',wav\(s\)/)});
 
-test('Editor entry checks server license and microphone is explicitly requested',()=>{assert.match(file('qa-one-editor.js'),/await window\.qaCheckEditorAccess/);assert.match(file('qa-plans.js'),/a\.editor_active===true/);assert.match(file('qa-prep-studio.js'),/getUserMedia\(\{audio:true\}\)/);assert.match(file('index.html'),/allow="web-share; microphone"/)});
+test('Editor entry checks server license and microphone is explicitly requested',()=>{assert.match(file('qa-one-editor.js'),/await window\.qaCheckEditorAccess/);assert.match(file('qa-plans.js'),/a\.editor_active===true/);assert.match(file('qa-prep-studio.js'),/getUserMedia\(\{audio:true\}\)/);assert.match(file('index.html'),/allow="web-share; microphone(?:;[^"]*)?"/)});
 require('node:test')('native branding works before any asset downloads and falls back on error',()=>{
  const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
  const window={},document={createElement(tag){return {tag,style:{},children:[],append(...items){this.children.push(...items)},addEventListener(type,fn){this[type]=fn},classList:{add(){}}}}};
@@ -286,3 +286,15 @@ test('Cutout translation preserves the distinct original-preview button',()=>{
 });
 
 test('Unified transport supports pause, scene playback and accessible effect toggles',()=>{const p=file('qa-prep-studio.js'),a=file('qa-animals.js');assert.match(p,/if\(running\)\{stop\(\);return\}/);assert.match(p,/qa:scene-transport/);assert.match(p,/qaModernControls/);assert.match(a,/function pausePreview\(/);assert.match(a,/qa:scene-state/);assert.doesNotMatch(a,/if\(effects.length>1\)effects=effects.filter/);assert.match(a,/setAttribute\('aria-pressed',String\(active\)\)/)});
+
+test('Video frame actions are permanent Studio controls with safe browser fallbacks',()=>{
+ const editor=file('qa-prep-studio.js'),html=file('index.html');
+ assert.match(editor,/stage\.prepend\(qaVideoBar\)/);
+ for(const id of ['qaVideoDownload','qaFrameCopy','qaFrameDownload','qaVideoPip']){
+  assert.match(editor,new RegExp("q\\('"+id+"'\\)\\.onclick="));
+ }
+ assert.match(editor,/canvas\.getContext\('2d'\)\.drawImage\(player,0,0\)/);
+ assert.match(editor,/await navigator\.clipboard\.write\(/);
+ assert.match(editor,/document\.pictureInPictureEnabled/);
+ assert.match(html,/clipboard-write; picture-in-picture/);
+});
