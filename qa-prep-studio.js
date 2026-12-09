@@ -797,6 +797,64 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  q('qpVoiceUpgrade').onclick=()=>document.querySelector('.nav [data-tab="qaPlansPanel"]')?.click();
  q('qpVoiceClip').onclick=()=>{const s=processedVoice();if(s)addFile('voice',wav(s),'Edited voice.wav',s.len)};
  voiceLabels();fileChange('qpVideoFile','video');
+
+ // Optional local AI: load only after explicit user action, in a disposable worker.
+ const freeAI=document.createElement('details');freeAI.id='qaFreeAI';freeAI.className='qpVoiceAdvanced';
+ const freeSummary=document.createElement('summary');freeSummary.dataset.cs='Bezplatné lokální AI (beta)';freeSummary.dataset.en='Free local AI (beta)';freeAI.append(freeSummary);
+ const freeNote=document.createElement('p');freeNote.dataset.cs='Modely se poprvé stahují (desítky až stovky MB). Text a zvuk se zpracují v tomto zařízení. Dabing: angličtina. Překlad: čeština ↔ angličtina. Přepis: více jazyků. Rychlost a dostupnost závisejí na zařízení.';freeNote.dataset.en='Models download on first use (tens to hundreds of MB). Text and audio are processed on this device. Narration: English. Translation: Czech ↔ English. Transcription: multilingual. Speed and availability depend on the device.';freeAI.append(freeNote);
+ const freeControls=document.createElement('div');freeControls.className='qpGrid';freeAI.append(freeControls);
+ function freeButton(id,cs,en){const b=document.createElement('button');b.type='button';b.id=id;b.dataset.cs=cs;b.dataset.en=en;b.textContent=t(cs,en);freeControls.append(b);return b}
+ const neuralVoice=document.createElement('select');neuralVoice.id='qaNeuralVoice';
+ const neuralVoices=[['af_heart','Ženský 1 · USA','Female 1 · US'],['af_bella','Ženský 2 · USA','Female 2 · US'],['af_nicole','Ženský 3 · USA','Female 3 · US'],['am_michael','Mužský 1 · USA','Male 1 · US'],['am_fenrir','Mužský 2 · USA','Male 2 · US'],['am_puck','Mužský 3 · USA','Male 3 · US'],['bf_emma','Ženský 1 · UK','Female 1 · UK'],['bf_isabella','Ženský 2 · UK','Female 2 · UK'],['bm_george','Mužský 1 · UK','Male 1 · UK'],['bm_fable','Mužský 2 · UK','Male 2 · UK']];
+ for(const [id,cs,en] of neuralVoices){const o=new Option(t(cs,en),id);o.dataset.cs=cs;o.dataset.en=en;neuralVoice.add(o)}
+ const neuralLabel=document.createElement('label'),neuralCaption=document.createElement('span');neuralCaption.dataset.cs='Neuronový hlas (angličtina)';neuralCaption.dataset.en='Neural voice (English)';neuralLabel.append(neuralCaption,neuralVoice);freeControls.append(neuralLabel);
+ const neuralGenerate=freeButton('qaNeuralGenerate','Vytvořit AI dabing','Generate AI narration');
+ const localTranslate=freeButton('qaLocalTranslate','Přeložit lokálně CZ ↔ EN','Translate locally CZ ↔ EN');
+ const localTranscribe=freeButton('qaLocalTranscribe','Přepsat vlastní nahrávku','Transcribe your recording');
+ const freeCancel=freeButton('qaFreeCancel','Zrušit výpočet','Cancel processing');freeCancel.disabled=true;
+ const neuralSave=freeButton('qaNeuralSave','Uložit AI dabing WAV','Save AI narration WAV');neuralSave.disabled=true;
+ const neuralInsert=freeButton('qaNeuralInsert','Vložit AI dabing na osu','Add AI narration to timeline');neuralInsert.disabled=true;
+ const neuralAudio=document.createElement('audio');neuralAudio.controls=true;neuralAudio.hidden=true;neuralAudio.style.width='100%';
+ const freeStatus=document.createElement('p');freeStatus.setAttribute('role','status');freeStatus.setAttribute('aria-live','polite');
+ const freeCredits=document.createElement('small');freeCredits.textContent='Kokoro · Whisper · OPUS-MT · Apache-2.0 / MIT';
+ const freeDocs=document.createElement('a');freeDocs.href='https://github.com/cizekanek-cyber/QA-Studio-AI-PRO/blob/main/QA_FREE_AI.md';freeDocs.target='_blank';freeDocs.rel='noopener noreferrer';freeDocs.dataset.cs='Modely a licence';freeDocs.dataset.en='Models and licenses';
+ freeAI.append(neuralAudio,freeStatus,freeCredits,freeDocs);voiceComposer.append(freeAI);
+ let freeWorker=null,neuralResult=null,neuralURL=null,freeSaving=false;
+ function freeMessage(cs,en){freeStatus.textContent=t(cs,en)}
+ function freeBusy(on){for(const b of [neuralGenerate,localTranslate,localTranscribe])b.disabled=on;freeCancel.disabled=!on;neuralSave.disabled=on||!neuralResult||freeSaving;neuralInsert.disabled=on||!neuralResult}
+ function endFree(){freeWorker?.terminate();freeWorker=null;freeBusy(false)}
+ function runFree(job,transfer=[]){
+  if(freeWorker)return;
+  if(!window.Worker){freeMessage('Tento prohlížeč nepodporuje místní AI výpočty.','This browser does not support local AI processing.');return}
+  freeBusy(true);freeMessage('Načítám místní model…','Loading local model…');
+  try{
+   const w=new Worker(new URL('./qa-free-ai-worker.js?v=20261209-freeai7',document.baseURI));freeWorker=w;
+   w.onerror=()=>{if(freeWorker!==w)return;endFree();freeMessage('Místní AI nelze spustit. Zkontroluj internet a paměť zařízení.','Local AI could not start. Check internet and available device memory.')};
+   w.onmessage=({data:r})=>{if(freeWorker!==w)return;
+    if(r.type==='progress'){const pct=r.percent===null?'':' '+r.percent+' %';freeMessage((r.stage==='download'?'Stahuji soubor modelu':r.stage==='generate'?'Zpracovávám':'Načítám model')+pct,(r.stage==='download'?'Downloading model file':r.stage==='generate'?'Processing':'Loading model')+pct);return}
+    endFree();
+    if(r.type==='error'){freeMessage('Místní AI selhala: '+r.message,'Local AI failed: '+r.message);return}
+    if(r.type!=='result')return;
+    if(r.kind==='speech'&&r.audio instanceof Float32Array&&r.rate===24000&&r.audio.length>0){
+     neuralResult={blob:wav({data:r.audio,rate:r.rate}),duration:r.audio.length/r.rate};if(neuralURL)URL.revokeObjectURL(neuralURL);neuralURL=URL.createObjectURL(neuralResult.blob);neuralAudio.src=neuralURL;neuralAudio.hidden=false;freeBusy(false);freeMessage('AI dabing vytvořen · '+neuralResult.duration.toFixed(1)+' s','AI narration generated · '+neuralResult.duration.toFixed(1)+' s');
+    }else if(r.kind==='translation'&&typeof r.text==='string'){
+     translatedPreview.textContent=r.text;translatedPreview.hidden=false;useTranslation.hidden=false;const target=job.pair.split('-')[1];useTranslation.onclick=()=>{speechInput.value=r.text;speechLanguage.value=target;speechLanguage.dispatchEvent(new Event('change'));freeMessage('Překlad vložen do dabingu.','Translation inserted into narration.')};freeMessage('Místní překlad dokončen.','Local translation completed.');
+    }else if(r.kind==='transcription'&&typeof r.text==='string'){
+     translatedPreview.textContent=r.text;translatedPreview.hidden=false;useTranslation.hidden=false;useTranslation.onclick=()=>{speechInput.value=r.text;freeMessage('Přepis vložen do textu.','Transcript inserted into text.')};freeMessage('Přepis dokončen. Zkontroluj text a jazyk dabingu.','Transcription complete. Review text and narration language.');
+    }else freeMessage('Model nevrátil platný výsledek.','Model did not return a valid result.');
+   };
+   w.postMessage(job,transfer);
+  }catch{endFree();freeMessage('Místní AI nelze spustit.','Could not start local AI.')}
+ }
+ neuralGenerate.onclick=()=>{const text=speechInput.value.trim();if(speechLanguage.value!=='en'){freeMessage('Neuronový dabing nyní podporuje pouze angličtinu. Přepni jazyk dabingu na English.','Neural narration currently supports English only. Select English as narration language.');return}if(!text){freeMessage('Nejdřív napiš text.','Enter text first.');return}if(text.length>1500)return;cancelVoice();stopSound();neuralAudio.pause();const emotion=speechEmotion.value;const prosody=qaNarrationProsody(Number(q('qpRate').value),Number(q('qpPitch').value),emotion);runFree({kind:'speech',voice:neuralVoice.value,parts:qaNarrationSegments(text,'en',emotion),speed:prosody.rate})};
+ localTranslate.onclick=()=>{const text=speechInput.value.trim(),pair=sourceLang.value+'-'+targetLang.value;if(!['cs-en','en-cs'].includes(pair)){freeMessage('Vyber češtinu a angličtinu v překladači.','Select Czech and English in the translator.');return}if(!text){freeMessage('Nejdřív napiš text.','Enter text first.');return}runFree({kind:'translation',pair,parts:qaNarrationSegments(text,sourceLang.value)})};
+ localTranscribe.onclick=async()=>{if(freeWorker)return;if(!voiceInput){freeMessage('Nejdřív nahraj hlas nebo vyber zvukový soubor.','Record a voice or choose an audio file first.');return}try{const input=voiceInput;const n=Math.min(16000*60,Math.floor(input.data.length*16000/input.rate));if(!n)return;const ctx=new OfflineAudioContext(1,n,16000),buf=ctx.createBuffer(1,input.data.length,input.rate);buf.copyToChannel(input.data,0);const node=ctx.createBufferSource();node.buffer=buf;node.connect(ctx.destination);node.start();const rendered=await ctx.startRendering();const audio=new Float32Array(rendered.getChannelData(0));runFree({kind:'transcription',audio},[audio.buffer])}catch{freeMessage('Zvuk nelze připravit k přepisu.','Could not prepare audio for transcription.')}};
+ freeCancel.onclick=()=>{endFree();freeMessage('Výpočet zrušen.','Processing cancelled.')};
+ neuralInsert.onclick=async()=>{if(!neuralResult)return;if(await window.qaCheckEditorAccess?.()!==true){freeMessage('Přístup k editoru není ověřen.','Editor access is not verified.');return}const result=neuralResult;const clip=addFile('voice',result.blob,'QA-neural-narration.wav',result.duration);if(clip){fold.open=true;freeMessage('AI dabing přidán na časovou osu.','AI narration added to timeline.')}};
+ let neuralRequestId=null;
+ neuralSave.onclick=async()=>{if(!neuralResult||freeSaving)return;freeSaving=true;freeBusy(!!freeWorker);const result=neuralResult;try{neuralRequestId=neuralRequestId||nextVoiceRequestId();const info=await window.QAVoiceAccess.consume(neuralRequestId);neuralRequestId=null;if(!info.allowed){freeMessage('Limit stažení podle tvé licence byl vyčerpán.','Your license download limit has been reached.');return}download(result.blob,'qa-neural-narration.wav');freeMessage('WAV připraven ke stažení.','WAV ready to download.')}catch{freeMessage('Oprávnění ke stažení se nepodařilo ověřit.','Could not verify download access.')}finally{freeSaving=false;freeBusy(!!freeWorker)}};
+ window.addEventListener('pagehide',()=>{endFree();if(neuralURL)URL.revokeObjectURL(neuralURL)});
+
  const recordingTools=document.createElement('details');recordingTools.className='qpRecordingTools';const recordingSummary=document.createElement('summary');recordingSummary.dataset.cs='Úprava vlastní nahrávky a zábavné efekty';recordingSummary.dataset.en='Edit your recording and fun effects';recordingTools.append(recordingSummary);for(const n of [...q('qpVoice').children]){if(n!==voiceComposer&&n!==recordingTools)recordingTools.append(n)}q('qpVoice').append(recordingTools);
  function duration(){return Math.min(MAX,Math.max(30,...clips.map(c=>c.start+c.len)))}
  function addFile(track,file,name,known,start=0){

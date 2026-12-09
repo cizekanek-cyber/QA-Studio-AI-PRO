@@ -18,3 +18,7 @@ Scope: QA Studio AI PRO local editor and release gates. This file records the cu
 | Sharing | Browser-native file share and download | Device/app tests; not direct platform publishing |
 
 Do not label external handoffs as integrated AI generation. Keep keys on the server. No paid inference or live-payment changes in this audit. Preserve existing library and license checks. Browser smoke tests are isolated and do not prove actual production payments or device audio quality.
+
+## Optional free local AI integration
+
+See [QA_FREE_AI.md](QA_FREE_AI.md). The new module adds Kokoro English narration, Czech/English OPUS-MT translation and Whisper transcription as experimental on-device features. No paid API was activated. Actual model inference and mobile performance remain to be verified.
