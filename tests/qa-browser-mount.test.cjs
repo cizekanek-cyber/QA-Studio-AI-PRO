@@ -31,3 +31,17 @@ test('mobile editor fully mounts and voice controls are connected',()=>{
   assert.match(run.stdout,/<output id="result">QA_BROWSER_PASS<\/output>/,run.stdout.match(/<output id="result">[^<]*/)?.[0]||run.stderr);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+// Regression: short projects must stop at their actual end, not at a fixed 30 seconds.
+test('timeline duration and Stop transport honor the project state',()=>{
+ const s=fs.readFileSync(path.join(__dirname,'..','qa-prep-studio.js'),'utf8');
+ const duration=s.match(/function duration\(\)\{[^\n]+\}/)[0];
+ const get=new Function('clips','MAX',duration+';return duration()');
+ assert.equal(get([],120),30);
+ assert.equal(get([{start:0,len:5}],120),5);
+ assert.equal(get([{start:0,len:5},{start:7,len:2.5}],120),9.5);
+ assert.equal(get([{start:110,len:30}],120),120);
+ const handler=s.match(/q\('qpPause'\)\.onclick=([^;]+;[^;]+;[^}]+\})/)[1];
+ const result=new Function('let position=4,stopped=false,preview=null;const stop=()=>{stopped=true},sync=play=>{preview=[position,play]};('+handler+')();return {position,stopped,preview}')();
+ assert.deepEqual(result,{position:0,stopped:true,preview:[0,false]});
+});
