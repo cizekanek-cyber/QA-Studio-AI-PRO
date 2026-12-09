@@ -19,6 +19,8 @@ jobs:
         run: node --test tests/qa-voice-presets.test.cjs tests/qa-voice-access.test.cjs
       - name: Validate auth, UI modules and release links
         run: node --test tests/qa-release.test.cjs
+      - name: Verify actual editor initialization in Chrome
+        run: node --test tests/qa-browser-mount.test.cjs
       - name: Build Cloudflare Pages output (without provider secrets)
         run: node scripts/build-cloudflare.cjs
       - name: Verify deploy assets and route security
