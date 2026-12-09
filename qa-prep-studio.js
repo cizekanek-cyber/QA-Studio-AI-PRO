@@ -828,7 +828,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
   if(!window.Worker){freeMessage('Tento prohlížeč nepodporuje místní AI výpočty.','This browser does not support local AI processing.');return}
   freeBusy(true);freeMessage('Načítám místní model…','Loading local model…');
   try{
-   const w=new Worker(new URL('./qa-free-ai-worker.js?v=20261209-freeai7',document.baseURI));freeWorker=w;
+   const w=new Worker(new URL('./qa-free-ai-worker.js?v=20261209-freeai8',document.baseURI));freeWorker=w;
    w.onerror=()=>{if(freeWorker!==w)return;endFree();freeMessage('Místní AI nelze spustit. Zkontroluj internet a paměť zařízení.','Local AI could not start. Check internet and available device memory.')};
    w.onmessage=({data:r})=>{if(freeWorker!==w)return;
     if(r.type==='progress'){const pct=r.percent===null?'':' '+r.percent+' %';freeMessage((r.stage==='download'?'Stahuji soubor modelu':r.stage==='generate'?'Zpracovávám':'Načítám model')+pct,(r.stage==='download'?'Downloading model file':r.stage==='generate'?'Processing':'Loading model')+pct);return}
@@ -854,6 +854,56 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  let neuralRequestId=null;
  neuralSave.onclick=async()=>{if(!neuralResult||freeSaving)return;freeSaving=true;freeBusy(!!freeWorker);const result=neuralResult;try{neuralRequestId=neuralRequestId||nextVoiceRequestId();const info=await window.QAVoiceAccess.consume(neuralRequestId);neuralRequestId=null;if(!info.allowed){freeMessage('Limit stažení podle tvé licence byl vyčerpán.','Your license download limit has been reached.');return}download(result.blob,'qa-neural-narration.wav');freeMessage('WAV připraven ke stažení.','WAV ready to download.')}catch{freeMessage('Oprávnění ke stažení se nepodařilo ověřit.','Could not verify download access.')}finally{freeSaving=false;freeBusy(!!freeWorker)}};
  window.addEventListener('pagehide',()=>{endFree();if(neuralURL)URL.revokeObjectURL(neuralURL)});
+
+ // Independent image inference UI; no network request until user starts a model.
+ const qaPhotoAI=document.createElement('details');qaPhotoAI.id='qaPhotoAI';qaPhotoAI.className='qpVoiceAdvanced';
+ const photoSummary=document.createElement('summary');photoSummary.dataset.cs='Bezplatné AI úpravy fotografií (beta)';photoSummary.dataset.en='Free AI photo tools (beta)';qaPhotoAI.append(photoSummary);
+ const photoNote=document.createElement('p');photoNote.dataset.cs='Vyber vlastní fotku. Modely běží v zařízení, poprvé se stahují. Výřez je určen pro portréty osob; zvětšení 2× je omezeno na vstup do 256 px kvůli paměti.';photoNote.dataset.en='Choose a photo. Models run on-device after initial download. Background removal is for human portraits; 2× enhancement uses inputs up to 256 px for memory safety.';qaPhotoAI.append(photoNote);
+ const photoFile=document.createElement('input');photoFile.type='file';photoFile.id='qaPhotoAIFile';photoFile.accept='image/png,image/jpeg,image/webp';qaPhotoAI.append(photoFile);
+ const photoButtons=document.createElement('div');photoButtons.className='qpActions';qaPhotoAI.append(photoButtons);
+ function photoButton(id,cs,en){const b=document.createElement('button');b.type='button';b.id=id;b.dataset.cs=cs;b.dataset.en=en;b.textContent=t(cs,en);photoButtons.append(b);return b}
+ const photoRemove=photoButton('qaPortraitRemove','Odstranit pozadí portrétu','Remove portrait background');
+ const photoUpscale=photoButton('qaPhotoUpscale','AI zvětšení 2×','AI upscale 2×');
+ const photoCancel=photoButton('qaPhotoCancel','Zrušit','Cancel');
+ const photoSave=photoButton('qaPhotoSave','Uložit PNG','Save PNG');
+ const photoInsert=photoButton('qaPhotoInsert','Vložit jako objekt','Insert as object');
+ const photoPreview=document.createElement('img');photoPreview.hidden=true;photoPreview.style.cssText='max-width:100%;max-height:240px;object-fit:contain;background:repeating-conic-gradient(#888 0% 25%,#ccc 0% 50%) 0 0/16px 16px';photoPreview.alt='AI result';
+ const photoStatus=document.createElement('p');photoStatus.setAttribute('role','status');qaPhotoAI.append(photoPreview,photoStatus);q('qpImage').append(qaPhotoAI);
+ let photoWorker=null,photoResult=null,photoURL=null,photoRun=0,photoPreparing=false;
+ function photoMessage(cs,en){photoStatus.textContent=t(cs,en)}
+ function photoState(){const busy=!!photoWorker||photoPreparing;photoRemove.disabled=photoUpscale.disabled=busy||!photoFile.files?.[0];photoCancel.disabled=!busy;photoSave.disabled=photoInsert.disabled=busy||!photoResult;}
+ function photoStop(){photoRun++;photoPreparing=false;photoWorker?.terminate();photoWorker=null;photoState()}
+ function photoClear(){photoResult=null;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;photoPreview.removeAttribute('src');photoPreview.hidden=true}
+ photoFile.onchange=()=>{photoStop();photoClear();photoState()};
+ async function photoStart(kind){
+  const file=photoFile.files?.[0];if(!file||photoWorker||photoPreparing)return;
+  if(file.size>20*1024*1024){photoMessage('Maximální velikost je 20 MB.','Maximum file size is 20 MB.');return}
+  const run=++photoRun;photoPreparing=true;photoClear();photoState();photoMessage('Připravuji obrázek…','Preparing image…');let bitmap;
+  try{
+   bitmap=await createImageBitmap(file);if(run!==photoRun)return;
+   const limit=kind==='portrait'?1024:256;
+   if(kind==='upscale'&&(bitmap.width>limit||bitmap.height>limit)){photoMessage('Pro místní zvětšení použij obrázek do 256 × 256 px. Větší obrázek nezmenšuji automaticky.','Local upscaling requires an image up to 256 × 256 px. Larger inputs are not automatically downscaled.');return}
+   const scale=Math.min(1,limit/Math.max(bitmap.width,bitmap.height)),width=Math.round(bitmap.width*scale),height=Math.round(bitmap.height*scale);
+   if(width<16||height<16)throw Error('Image too small');
+   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const cx=canvas.getContext('2d',{willReadFrequently:true});cx.drawImage(bitmap,0,0,width,height);const pixels=cx.getImageData(0,0,width,height).data;
+   const worker=new Worker(new URL('./qa-free-ai-worker.js?v=20261209-freeai8',document.baseURI));photoWorker=worker;photoPreparing=false;photoState();photoMessage('Načítám model…','Loading model…');
+   worker.onerror=()=>{if(run!==photoRun)return;photoStop();photoMessage('Místní AI se nepodařilo spustit.','Local AI could not start.')};
+   worker.onmessage=async({data:r})=>{
+    if(run!==photoRun||photoWorker!==worker)return;
+    if(r.type==='progress'){const pct=r.percent===null?'':' '+r.percent+' %';photoMessage((r.stage==='download'?'Stahuji model':'Zpracovávám')+pct,(r.stage==='download'?'Downloading model':'Processing')+pct);return}
+    if(r.type==='error'){photoStop();photoMessage('AI úprava selhala: '+r.message,'AI editing failed: '+r.message);return}
+    if(r.type!=='result'||r.kind!==kind||!(r.pixels instanceof Uint8ClampedArray)||!Number.isInteger(r.width)||!Number.isInteger(r.height)||r.width<1||r.height<1||r.width>2048||r.height>2048||r.pixels.length!==r.width*r.height*4){photoStop();photoMessage('Neplatný výsledek modelu.','Invalid model result.');return}
+    worker.terminate();photoWorker=null;photoPreparing=true;photoState();
+    try{const c=document.createElement('canvas');c.width=r.width;c.height=r.height;c.getContext('2d').putImageData(new ImageData(r.pixels,r.width,r.height),0,0);const png=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(run!==photoRun)return;if(!png)throw Error('PNG encoding failed');photoResult=png;photoURL=URL.createObjectURL(png);photoPreview.src=photoURL;photoPreview.hidden=false;photoMessage('Hotovo · '+r.width+' × '+r.height+' px','Finished · '+r.width+' × '+r.height+' px');}catch{if(run===photoRun)photoMessage('PNG se nepodařilo vytvořit.','Could not encode PNG.')}finally{if(run===photoRun){photoPreparing=false;photoState()}}
+   };
+   worker.postMessage({kind,width,height,pixels},[pixels.buffer]);
+  }catch{if(run===photoRun){photoStop();photoMessage('Obrázek nebo místní model nelze načíst.','Could not load image or local model.')}}finally{bitmap?.close();if(run===photoRun&&!photoWorker){photoPreparing=false;photoState()}}
+ }
+ photoRemove.onclick=()=>photoStart('portrait');photoUpscale.onclick=()=>photoStart('upscale');photoCancel.onclick=()=>{photoStop();photoMessage('Zrušeno.','Cancelled.')};
+ photoSave.onclick=()=>{if(photoResult)download(photoResult,'qa-ai-photo.png')};
+ photoInsert.onclick=async()=>{const blob=photoResult;if(!blob)return;if(await window.qaCheckEditorAccess?.()!==true){photoMessage('Přístup k editoru není ověřen.','Editor access is not verified.');return}window.dispatchEvent(new CustomEvent('qa:insert-cutout',{detail:{blob,name:'QA AI photo'}}))};
+ photoState();window.addEventListener('pagehide',()=>{photoStop();photoClear()});
+
 
  const recordingTools=document.createElement('details');recordingTools.className='qpRecordingTools';const recordingSummary=document.createElement('summary');recordingSummary.dataset.cs='Úprava vlastní nahrávky a zábavné efekty';recordingSummary.dataset.en='Edit your recording and fun effects';recordingTools.append(recordingSummary);for(const n of [...q('qpVoice').children]){if(n!==voiceComposer&&n!==recordingTools)recordingTools.append(n)}q('qpVoice').append(recordingTools);
  function duration(){return Math.min(MAX,Math.max(30,...clips.map(c=>c.start+c.len)))}
