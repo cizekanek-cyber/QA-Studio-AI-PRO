@@ -10,3 +10,9 @@ test('One-minute narration and videos are not silently cut to thirty seconds',()
 const clip={track:'voice',name:'sample.wav',source:'data:audio/wav;base64,AQID',start:2,offset:1,len:5,volume:.8};
 test('Project archive restores media and timeline settings',()=>{const p=sandbox.decode({version:2,clips:[clip],voice:{text:'Hello'},prompt:'Example'});assert.equal(p.items[0].file.size,3);assert.equal(p.items[0].start,2);assert.equal(p.items[0].offset,1);assert.equal(p.text,'Hello')});
 test('Invalid and external archives are rejected before replacing current clips',()=>{for(const bad of [{...clip,source:'https://example.com/a.wav'},{...clip,track:'video'},{...clip,start:118,len:4},{...clip,volume:2}])assert.throws(()=>sandbox.decode({version:2,clips:[bad]}));assert.throws(()=>sandbox.decode({version:1,clips:[]}))});
+
+test('Android import accepts known extensions when MIME is missing, but does not override explicit types',()=>{
+ const fn=src.slice(src.indexOf('function qaImportMime'),src.indexOf('function qaNormalizeImport'));
+ const mime=new Function(fn+';return qaImportMime')();
+ assert.equal(mime('','IMG.JPG'),'image/jpeg');assert.equal(mime('application/octet-stream','clip.mp4'),'video/mp4');assert.equal(mime('','voice.m4a'),'audio/mp4');assert.equal(mime('','file.exe'),'');assert.equal(mime('text/plain','clip.mp4'),'text/plain');
+});

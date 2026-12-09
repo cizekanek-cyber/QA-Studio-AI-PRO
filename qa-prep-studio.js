@@ -39,6 +39,18 @@ function qaNarrationProsody(rate,pitch,emotion){
  return {rate:Math.max(.5,Math.min(2,rate*v[0])),pitch:Math.max(.5,Math.min(2,pitch*v[1])),volume:v[2]};
 }
 
+// Some Android file pickers omit the MIME type. Infer only known extensions.
+function qaImportMime(type,name){
+ const value=String(type||'').toLowerCase();
+ if(value&&value!=='application/octet-stream')return value;
+ const ext=String(name||'').toLowerCase().split('.').pop();
+ return ({mp4:'video/mp4',webm:'video/webm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',wav:'audio/wav',mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',ogg:'audio/ogg',flac:'audio/flac'})[ext]||'';
+}
+function qaNormalizeImport(file){
+ const type=qaImportMime(file.type,file.name);
+ return type&&type!==file.type?new File([file],file.name,{type,lastModified:file.lastModified}):file;
+}
+
 // Project archives are local, bounded and contain embedded media only.
 function qaProjectClipLength(track,duration,start=0,offset=0,requested=null){
  const available=Math.min(MAX-start,track==='image'?MAX:duration-offset);
@@ -612,10 +624,10 @@ function qaPlaceTools(){const sceneCanvas=document.getElementById('qslCanvas');c
 const qaImportRow=document.createElement('div');
 qaImportRow.className='qpActions qaDirectImport';
 const qaImportInput=document.createElement('input');
-qaImportInput.type='file';qaImportInput.accept='video/mp4,video/webm,image/png,image/jpeg,image/webp,audio/*';qaImportInput.multiple=true;qaImportInput.hidden=true;
-const qaImportButton=document.createElement('button');qaImportButton.type='button';qaImportButton.textContent='+ Vložit soubor / Import media';
+qaImportInput.type='file';qaImportInput.accept='video/mp4,video/webm,image/png,image/jpeg,image/webp,audio/*,.mp4,.webm,.png,.jpg,.jpeg,.webp,.wav,.mp3,.m4a,.aac,.ogg,.flac';qaImportInput.multiple=true;qaImportInput.hidden=true;
+const qaImportButton=document.createElement('button');qaImportButton.type='button';qaImportButton.id='qaImportMedia';qaImportButton.dataset.cs='+ Vložit soubor';qaImportButton.dataset.en='+ Import media';qaImportButton.textContent=t(qaImportButton.dataset.cs,qaImportButton.dataset.en);
 qaImportButton.onclick=()=>qaImportInput.click();
-qaImportInput.onchange=async()=>{const files=Array.from(qaImportInput.files||[]);qaImportInput.value='';if(!files.length)return;if(await window.qaCheckEditorAccess?.()!==true)return;for(const file of files){const track=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':file.type.startsWith('audio/')?'sound':null;if(!track||!tracks.includes(track)){status('Nepodporovaný typ souboru.','Unsupported media type.');continue}addFile(track,file,file.name);if(track==='image')qaSetBackground(file);}if(files.some(f=>f.type.startsWith('video/')))window.qaOpenEditorMode?.('video');fold.open=true;};
+qaImportInput.onchange=async()=>{const files=Array.from(qaImportInput.files||[],qaNormalizeImport);qaImportInput.value='';if(!files.length)return;if(await window.qaCheckEditorAccess?.()!==true)return;for(const file of files){const track=file.type.startsWith('video/')?'video':file.type.startsWith('image/')?'image':file.type.startsWith('audio/')?'sound':null;if(!track||!tracks.includes(track)){status('Nepodporovaný typ souboru.','Unsupported media type.');continue}const clip=addFile(track,file,file.name);if(clip&&track==='image')clip.el.addEventListener('load',()=>{if(clips.includes(clip))qaSetBackground(file)},{once:true});}if(files.some(f=>f.type.startsWith('video/')))window.qaOpenEditorMode?.('video');fold.open=true;};
 qaImportRow.append(qaImportButton,qaImportInput);qaActualSideRow.after(qaImportRow);qaImportRow.after(panel);
 // Uploaded artwork is a persistent stage background, not a temporary tab preview.
 const qaBrandPlaceholder=document.createElement('div');
@@ -625,12 +637,12 @@ qaBrandPlaceholder.setAttribute('aria-label','QA Studio AI PRO – logo editoru'
 qaBrandPlaceholder.innerHTML='<span class="qaBrandMark" aria-hidden="true"><svg viewBox="0 0 100 100" width="72" height="72" role="presentation"><path d="M50 8 L92 90 H72 L50 46 L28 90 H8 Z" fill="#eac77f"/><path d="M50 61 L64 90 H36 Z" fill="#eac77f"/></svg></span><strong>QA STUDIO <em>AI PRO</em></strong><small>CREATE · EDIT · ANIMATE</small>';
 stage.prepend(qaBrandPlaceholder);
 const qaBackground=document.createElement('img');qaBackground.className='qaPersistentBackground';qaBackground.alt='Vložené pozadí';qaBackground.hidden=true;stage.prepend(qaBackground);
-const qaReplace=document.createElement('button');qaReplace.type='button';qaReplace.className='qaReplaceBackground';qaReplace.dataset.cs='Změnit pozadí';qaReplace.dataset.en='Change background';qaReplace.textContent=t(qaReplace.dataset.cs,qaReplace.dataset.en);qaReplace.hidden=true;qaReplace.onclick=()=>qaImportInput.click();qaImportRow.after(qaReplace);
+const qaReplace=document.createElement('button');qaReplace.type='button';qaReplace.className='qaReplaceBackground';qaReplace.dataset.cs='Změnit pozadí';qaReplace.dataset.en='Change background';qaReplace.textContent=t(qaReplace.dataset.cs,qaReplace.dataset.en);qaReplace.hidden=true;const qaReplaceInput=document.createElement('input');qaReplaceInput.type='file';qaReplaceInput.accept='image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp';qaReplaceInput.hidden=true;qaReplace.onclick=()=>qaReplaceInput.click();qaReplaceInput.onchange=async()=>{const selected=qaReplaceInput.files?.[0];qaReplaceInput.value='';if(!selected||await window.qaCheckEditorAccess?.()!==true)return;const file=qaNormalizeImport(selected);if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>20*1024*1024){status('Použij PNG, JPG nebo WebP do 20 MB.','Use PNG, JPG or WebP up to 20 MB.');return}const url=URL.createObjectURL(file),img=new Image();img.onload=()=>{URL.revokeObjectURL(url);qaSetBackground(file)};img.onerror=()=>{URL.revokeObjectURL(url);status('Obrázek nelze otevřít.','Cannot open image.')};img.src=url;};qaImportRow.after(qaReplace,qaReplaceInput);
 let qaBackgroundUrl=null,qaCurrentBackground=null;
 const qaProjectDB=()=>new Promise((resolve,reject)=>{if(!window.indexedDB){reject(new Error('IndexedDB unavailable'));return;}const req=indexedDB.open('qa-studio-local-project',1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('media'))req.result.createObjectStore('media');};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
 async function qaSaveBackground(file){const db=await qaProjectDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction('media','readwrite');tx.objectStore('media').put(file,'background');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}}
 async function qaRestoreBackground(){try{const db=await qaProjectDB();let file;try{file=await new Promise((resolve,reject)=>{const tx=db.transaction('media','readonly');const req=tx.objectStore('media').get('background');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}if(file instanceof Blob&&!qaCurrentBackground)qaSetBackground(file,false);}catch(err){console.warn('QA project restoration unavailable',err);}}
-function qaSetBackground(file,persist=true){if(!file||!file.type.startsWith('image/'))return;qaCurrentBackground=file;if(qaBackgroundUrl)URL.revokeObjectURL(qaBackgroundUrl);qaBackgroundUrl=URL.createObjectURL(file);qaBackground.src=qaBackgroundUrl;qaBackground.hidden=false;qaBrandPlaceholder.hidden=true;qaImportRow.hidden=true;qaReplace.hidden=false;stage.classList.add('qaHasUploadedBackground');if(persist)qaSaveBackground(file).catch(err=>{console.warn('QA background save failed',err);status('Pozadí se nepodařilo trvale uložit.','Could not persist background.');});}
+function qaSetBackground(file,persist=true){if(!file||!file.type.startsWith('image/'))return;qaCurrentBackground=file;if(qaBackgroundUrl)URL.revokeObjectURL(qaBackgroundUrl);qaBackgroundUrl=URL.createObjectURL(file);qaBackground.src=qaBackgroundUrl;qaBackground.hidden=false;qaBrandPlaceholder.hidden=true;qaImportRow.hidden=false;qaReplace.hidden=false;stage.classList.add('qaHasUploadedBackground');if(persist)qaSaveBackground(file).catch(err=>{console.warn('QA background save failed',err);status('Pozadí se nepodařilo trvale uložit.','Could not persist background.');});}
 
 // Shared library assets must enter the visible workspace, not a hidden legacy tab.
 window.addEventListener('qa:insert-template',event=>{
