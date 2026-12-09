@@ -7,7 +7,7 @@ Deno.serve(async(req)=>{if(req.method==='OPTIONS')return preflight(req);if(req.m
    .order('expires_at',{ascending:false}).limit(1).maybeSingle();
   if(error)throw Error('License query failed');
  const editorVip=Boolean(grant?.expires_at);
- if(body.action==='status')return json(req,{...access,editor_vip_until:grant?.expires_at??null});
+ if(body.action==='status')return json(req,{...access,plus:access.plus||editorVip,vip:access.vip||editorVip,tier:access.is_admin?'admin':editorVip?'vip':access.tier,plus_until:[access.plus_until,grant?.expires_at].filter(Boolean).sort().at(-1)??null,editor_vip_until:grant?.expires_at??null});
  if(body.action!=='asset'||typeof body.path!=='string')throw Error('Neplatná šablona');
  const tier=assetPlan(body.path);if(!editorVip&&!access.is_admin&&!access.plus&&!(tier==='christmas'&&access.christmas))return json(req,{error:'Nemáte aktivní licenci pro tuto šablonu'},403);
  const {data,error}=await db.storage.from('qa-premium').createSignedUrl(body.path,60);
