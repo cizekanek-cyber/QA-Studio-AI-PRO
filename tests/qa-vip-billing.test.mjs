@@ -15,6 +15,8 @@ const read = env => key => env[key];
 test('test credentials cannot unlock hosted Studio or mix with the live price',()=>{
  const env=vipEnvironment(read(sandbox));
  assert.equal(env.livemode,false);
+ assert.equal(vipEnvironment(read({...sandbox,QA_VIP_STRIPE_TEST_KEY:['rkcs','test','placeholder'].join('_')})).livemode,false);
+ assert.equal(vipEnvironment(read({QA_EDITOR_STRIPE_LIVE_KEY:['rkcs','live','placeholder'].join('_')})),null);
  assert.equal(env.sessionId.test('cs_live_fixture'),false);
  assert.equal(vipEnvironment(read({...sandbox,SUPABASE_URL:'https://staging.supabase.co'})),null);
  assert.equal(vipEnvironment(read({...sandbox,QA_VIP_STRIPE_TEST_PRICE:VIP_PRICE_ID})),null);
