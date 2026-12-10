@@ -332,5 +332,21 @@ test('Quick mobile editing is reversible in memory and only the final video is o
  assert.match(editor,/qaRippleClip\(clip,clip\.len/);
  assert.match(editor,/qaFinalDownload/);
  assert.doesNotMatch(editor,/Uložit projekt s médii|transaction\('media','readwrite'\)/);
- assert.match(renderer,/mobileApple\?\['video\/mp4'/);
+ assert.match(renderer,/const formats=\['video\/mp4;codecs=avc1/);
+});
+
+test('Timeline recording prefers compatible MP4, falls back to WebM, and rejects unavailable encoding',()=>{
+ const source=file('qa-timeline-render.js');
+ const factory=new Function(source.slice(source.indexOf('const formats='),source.indexOf('async function render('))+';return createRecorder')();
+ const calls=[];
+ class Recorder{
+  static isTypeSupported(type){return !type.includes('42001f');}
+  constructor(_,options){calls.push(options.mimeType);if(options.mimeType.includes('avc1'))throw Error('Unsupported tracks');this.mimeType=options.mimeType;}
+ }
+ assert.equal(factory({},Recorder).mimeType,'video/webm;codecs=vp8,opus');
+ assert.deepEqual(calls,['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus']);
+ assert.throws(()=>factory({},class{static isTypeSupported(){return false;}}),{message:'format'});
+ const editor=file('qa-prep-studio.js');
+ assert.match(editor,/if\(exportKey!==qaMediaKey\(\)\)/);
+ assert.match(editor,/if\(qaFinalExportUrl&&qaFinalExportKey!==qaMediaKey\(\)\)qaClearFinalDownload\(\)/);
 });

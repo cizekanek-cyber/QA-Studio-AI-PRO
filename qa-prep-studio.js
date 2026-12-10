@@ -750,7 +750,18 @@ qaOverlayInput.onchange=async()=>{
  }
  window.dispatchEvent(new CustomEvent('qa:insert-cutout',{detail:{blob:file,name:file.name,timelineOnly:hasTimeline}}));
 };
-let qaSelectedClip=null,qaExportJob=null,qaFinalExportUrl='';
+let qaSelectedClip=null,qaExportJob=null,qaFinalExportUrl='',qaFinalExportKey='';
+function qaMediaKey(){
+ return JSON.stringify([clips.map(c=>[c.id,c.track,c.ready,c.url,c.start,c.len,c.offset,c.volume]),qaBackground.getAttribute('src'),[...stage.querySelectorAll('.qaPreviewCutout')].map(img=>[img.getAttribute('src'),img.style.cssText])]);
+}
+function qaClearFinalDownload(){
+ if(qaFinalExportUrl)URL.revokeObjectURL(qaFinalExportUrl);
+ qaFinalExportUrl='';qaFinalExportKey='';
+ const link=q('qaFinalDownload');link.hidden=true;link.removeAttribute('href');
+}
+q('qaFinalDownload').addEventListener('click',event=>{
+ if(qaFinalExportKey!==qaMediaKey()){event.preventDefault();qaClearFinalDownload();status('Sestřih se změnil. Ulož video znovu.','The edit changed. Save the video again.');}
+});
 const qaMinCut=.2;
 function qaSplitTarget(){return clips.find(c=>c.id===qaSelectedClip&&c.ready)||clips.filter(c=>c.ready&&position>=c.start&&position<c.start+c.len).sort((a,b)=>tracks.indexOf(b.track)-tracks.indexOf(a.track)||b.id-a.id)[0];}
 function qaAtCut(c,at){
@@ -759,6 +770,7 @@ function qaAtCut(c,at){
  return first>=qaMinCut&&second>=qaMinCut?{first,second,start:Math.round((c.start+first)*1000)/1000,offset:c.track==='image'?0:Math.round((c.offset+first)*1000)/1000}:null;
 }
 function qaCutState(){
+ if(qaFinalExportUrl&&qaFinalExportKey!==qaMediaKey())qaClearFinalDownload();
  const selected=qaSplitTarget(),part=qaAtCut(selected,position),dragging=q('qaObjectSize').matches(':active');
  const lock=Boolean(qaExportJob),min=.2,relative=selected?position-selected.start:0;
  q('qaCutSplit').disabled=lock||clips.length>=24||!part;
@@ -854,20 +866,23 @@ q('qaCutSave').onclick=async()=>{
  const loaded=clips.filter(c=>c.ready);
  if(loaded.length!==clips.length){status('Počkej, až se klipy načtou.','Wait for the clips to load.');return;}
  if(!window.QATimelineRender?.render){status('Export sestřihu není v tomto prohlížeči dostupný.','Timeline export is unavailable.');return;}
+ qaClearFinalDownload();
  const controller=new AbortController();qaExportJob=controller;qaCutState();stop();stopSound();cancelVoice();
  stage.classList.remove('qaImageEditing');stage.classList.add('qaLocalVideoPreview');qaPlaceTools();sync(false);
  try{
   status('Připravuji sestřih…','Preparing edited video…');
+  const exportKey=qaMediaKey();
   const blob=await window.QATimelineRender.render({clips:loaded.map(c=>({...c})),overlays:qaTimelineOverlays(),background:qaBackground.hidden?null:qaBackground,signal:controller.signal,
    authorize:()=>window.qaCheckEditorAccess?.(),onProgress:p=>status('Ukládám sestřih… '+Math.round(p*100)+' %','Saving edited video… '+Math.round(p*100)+' %')});
   if(controller.signal.aborted)return;
-  if(qaFinalExportUrl)URL.revokeObjectURL(qaFinalExportUrl);
-  qaFinalExportUrl=URL.createObjectURL(blob);
+  if(exportKey!==qaMediaKey()){status('Sestřih se během exportu změnil. Ulož video znovu.','The edit changed during export. Save the video again.');return;}
+  qaFinalExportKey=exportKey;qaFinalExportUrl=URL.createObjectURL(blob);
   const link=q('qaFinalDownload');link.href=qaFinalExportUrl;link.download='QA-Studio-sestrih.'+(blob.type.includes('mp4')?'mp4':'webm');link.hidden=false;link.focus();
   status('Video je připravené. Klepni na Stáhnout hotové video.','Video is ready. Tap Download final video.');
  }catch(e){
   if(!controller.signal.aborted){
    if(e?.message==='format')status('Tenhle prohlížeč neumí vytvořit soubor videa. Pro export zkus aktuální Chrome na počítači.','This browser cannot create a video file. For exporting, try an up-to-date desktop Chrome.');
+   else if(e?.message==='hidden')status('Export se zastavil, protože stránka nebyla vidět. Zkus to znovu a nech Studio otevřené.','Export stopped because the page was hidden. Try again and keep Studio visible.');
    else status('Sestřih se nepodařilo uložit. Zkontroluj formát klipů a nech stránku otevřenou.','Could not save edited video. Check formats and keep this page open.');
   }
  }

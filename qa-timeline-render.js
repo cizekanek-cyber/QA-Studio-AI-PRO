@@ -22,27 +22,33 @@ function contain(ctx,image,x,y,w,h){
  const scale=Math.min(w/sw,h/sh),dw=sw*scale,dh=sh*scale;
  ctx.drawImage(image,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
 }
+const formats=['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
+function createRecorder(stream,Recorder=window.MediaRecorder){
+ for(const mimeType of formats){
+  if(typeof Recorder.isTypeSupported==='function'&&!Recorder.isTypeSupported(mimeType))continue;
+  try{return new Recorder(stream,{mimeType,videoBitsPerSecond:4300000,audioBitsPerSecond:128000});}catch{}
+ }
+ throw Error('format');
+}
 async function render({clips,overlays=[],background,signal,onProgress=()=>{},authorize=async()=>true}){
  const max=Math.max(0,...clips.map(c=>c.start+c.len));
  if(!(max>0&&max<=120)||!clips.some(c=>order.includes(c.track)))throw Error('timeline');
- if(!window.MediaRecorder||!window.AudioContext||!HTMLCanvasElement.prototype.captureStream)throw Error('format');
- const mobileApple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- const webm=['video/webm;codecs=vp8,opus','video/webm'];
- const mime=(mobileApple?['video/mp4',...webm]:[...webm,'video/mp4']).find(m=>MediaRecorder.isTypeSupported(m));
- if(!mime)throw Error('format');
- let stream,rec,raf,cancelRecorder;
- const assets=[],ac=new AudioContext(),urls=[];
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!window.MediaRecorder||!Audio||!HTMLCanvasElement.prototype.captureStream)throw Error('format');
+ if(document.hidden)throw Error('hidden');
+ let stream,rec,raf,cancelRecorder,mix;
+ const assets=[],ac=new Audio(),urls=[];
  const close=()=>{
   if(raf)cancelAnimationFrame(raf);
   for(const a of assets){if(a.track==='image')continue;a.el.pause();a.el.removeAttribute('src');a.el.load();}
-  stream?.getTracks().forEach(x=>x.stop());ac.close().catch(()=>{});
+  stream?.getTracks().forEach(x=>x.stop());mix?.stream.getTracks().forEach(x=>x.stop());ac.close().catch(()=>{});
   for(const u of urls)URL.revokeObjectURL(u);
  };
  try{
   await ac.resume();
   if(await authorize()!==true)throw Error('access');
   if(signal.aborted)throw abortError();
-  const mix=ac.createMediaStreamDestination();
+  mix=ac.createMediaStreamDestination();
   await Promise.all(clips.map(async clip=>{
    const url=URL.createObjectURL(clip.file);urls.push(url);
    if(clip.track==='image'){
@@ -71,20 +77,23 @@ async function render({clips,overlays=[],background,signal,onProgress=()=>{},aut
   paint(0);
   stream=canvas.captureStream(25);
   for(const track of mix.stream.getAudioTracks())stream.addTrack(track);
-  rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4300000,audioBitsPerSecond:128000});
+  rec=createRecorder(stream);
   return await new Promise((resolve,reject)=>{
    const chunks=[];let ended=false,failed=null,lastProgress=0;
    const finish=error=>{
     if(ended)return;ended=true;failed=error||null;cancelAnimationFrame(raf);
-    signal.removeEventListener('abort',cancelRecorder);
+    signal.removeEventListener('abort',cancelRecorder);document.removeEventListener('visibilitychange',onVisibility);
     for(const a of assets)if(a.track!=='image')a.el.pause();
     if(rec.state==='inactive'){if(failed)reject(failed);else reject(Error('empty'));}else rec.stop();
    };
+   const onVisibility=()=>{if(document.hidden)finish(Error('hidden'));};
    cancelRecorder=()=>finish(abortError());signal.addEventListener('abort',cancelRecorder,{once:true});
    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
    rec.onerror=()=>finish(Error('recorder'));
-   rec.onstop=()=>{const blob=new Blob(chunks,{type:rec.mimeType||mime});if(failed)reject(failed);else if(!blob.size)reject(Error('empty'));else resolve(blob);};
-   rec.start(300);
+   rec.onstop=()=>{const type=rec.mimeType||chunks[0]?.type;const blob=new Blob(chunks,{type});if(failed)reject(failed);else if(!blob.size||!type||!/^video\/(mp4|webm)(;|$)/i.test(type))reject(Error('empty'));else resolve(blob);};
+   if(document.hidden){finish(Error('hidden'));return;}
+   try{rec.start(300);}catch{finish(Error('format'));return;}
+   document.addEventListener('visibilitychange',onVisibility);
    const started=performance.now();
    const tick=now=>{
     if(ended)return;
