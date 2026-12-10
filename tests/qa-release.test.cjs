@@ -313,14 +313,14 @@ test('Approved editor layout ships responsively without deleting project content
 
 test('Real timeline editing splits source offsets and exports locally with an optional PNG layer',()=>{
  const editor=file('qa-prep-studio.js'),renderer=file('qa-timeline-render.js'),html=file('index.html');
- const split=editor.slice(editor.indexOf('function qaAtCut('),editor.indexOf('function qaCutState('));
+ const split=editor.slice(editor.indexOf('function qaAtCut('),editor.indexOf('const qaMotionPresets='));
  const cut=new Function('const qaMinCut=.2;'+split+';return qaAtCut')();
  assert.deepEqual(cut({ready:true,track:'video',start:2,len:5,offset:1},4),{first:2,second:3,start:4,offset:3});
  assert.equal(cut({ready:true,track:'video',start:0,len:5,offset:0},.1),null);
  assert.match(html,/qa-timeline-render\.js/);
  assert.match(renderer,/canvas\.captureStream\(25\)/);
  assert.match(renderer,/createMediaElementSource/);
- assert.match(renderer,/for\(const a of overlays\)contain\(/);
+ assert.match(renderer,/for\(const a of overlays\)drawMotion\(/);
  assert.match(renderer,/await authorize\(\)!==true/);
  assert.doesNotMatch(renderer,/fetch\(/);
 });
@@ -346,7 +346,25 @@ test('Timeline recording prefers compatible MP4, falls back to WebM, and rejects
  assert.equal(factory({},Recorder).mimeType,'video/webm;codecs=vp8,opus');
  assert.deepEqual(calls,['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus']);
  assert.throws(()=>factory({},class{static isTypeSupported(){return false;}}),{message:'format'});
+ assert.equal(factory({},class{static isTypeSupported(t){return t==='video/webm;codecs=vp8'} constructor(_,o){this.mimeType=o.mimeType;}},false).mimeType,'video/webm;codecs=vp8');
  const editor=file('qa-prep-studio.js');
  assert.match(editor,/if\(exportKey!==qaMediaKey\(\)\)/);
  assert.match(editor,/if\(qaFinalExportUrl&&qaFinalExportKey!==qaMediaKey\(\)\)qaClearFinalDownload\(\)/);
+});
+
+test('Timeline motion shares deterministic poses between preview and export',()=>{
+ const source=file('qa-timeline-render.js'),win={};
+ vm.runInNewContext(source,{window:win});
+ const {pose}=win.QATimelineRender;
+ assert.equal(pose('zoom',0,4).scale,1);
+ assert.equal(pose('zoom',4,4).scale,1.18);
+ assert.ok(pose('left',0,4).x>0&&pose('left',4,4).x<0);
+ assert.ok(pose('right',0,4).x<0&&pose('right',4,4).x>0);
+ assert.ok(pose('float',.65,4).y>0&&pose('float',1.95,4).y<0);
+ assert.equal(pose('none',2,4).scale,1);
+ const editor=file('qa-prep-studio.js');
+ for(const id of ['qaCutMotion','qaMotionTarget','qaMotionPreset'])assert.ok(editor.includes(id));
+ assert.match(editor,/QATimelineRender\?\.pose\(mode,seconds,length\)/);
+ assert.match(editor,/right\.motion=clip\.motion/);
+ assert.match(source,/drawMotion\(ctx,v\.el.*v\.motion,time-v\.start,v\.len/);
 });

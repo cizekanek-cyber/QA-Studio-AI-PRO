@@ -66,3 +66,7 @@
 #qaPrepStudio.qaRefinedEditor .qaCutTools>[hidden]{display:none!important}
 #qaPrepStudio.qaRefinedEditor .qaCutTools #qpStatus{grid-column:1/-1;color:#e4d7c3;margin:0;font:500 12px/1.35 system-ui}
 #qaPrepStudio.qaRefinedEditor .qaCutTools #qpStatus:empty{display:none}
+
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCutTools{grid-template-columns:repeat(5,minmax(0,1fr))}
+#qaPrepStudio.qaRefinedEditor #qaMotionCommands label{margin:0}
+@media(max-width:500px){:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCutTools{grid-template-columns:repeat(3,minmax(0,1fr))}#qaPrepStudio.qaRefinedEditor #qaCutSave{grid-column:span 2}}
