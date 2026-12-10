@@ -1,0 +1,68 @@
+/* Approved QA Studio editor: one canvas; the original controls and asset stores stay mounted. */
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor {--qa-gold:#eac484;--qa-muted:#b8aea1;background:#101012!important}
+#qaWelcome:has(#qaPrepStudio.qaRefinedEditor:not([hidden])) .qaHomeHeroGroup{display:none!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace{display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px!important;align-items:start;max-width:100%;margin-inline:auto}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaActualSideRow{order:0!important;grid-column:1;display:flex!important;flex-direction:column!important;width:100%!important;gap:8px!important;min-width:0}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaActualSideRow>.qpStage{width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:transparent!important;min-width:0;display:block!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpStage :is(#qpPreview,#qpPlayer,#qslCanvas):not([hidden]){border:1px solid #aa8758;border-radius:12px!important;background:#121214!important;box-sizing:border-box;max-height:min(65vh,680px)!important;width:100%!important;height:auto!important;aspect-ratio:16/9!important;object-fit:contain!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaActualRail,
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>:is(.qaTopTools,.qaPlaybackBar:empty){display:none!important}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;padding:4px;margin:0 0 8px;background:#1c1b1d;border:1px solid #42403e;border-radius:12px}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:44px;background:transparent!important;color:#f7f1e8!important;border:0!important;padding:3px 4px!important;box-shadow:none!important;font:600 clamp(10px,2.7vw,13px)/1.15 system-ui!important;text-align:center;overflow-wrap:normal}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions button[aria-pressed=true]{background:#352c20!important}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions button::before{content:attr(data-qa-mark);font:500 19px/1 system-ui;color:var(--qa-gold)}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions button:not(:last-child){border-inline-end:1px solid #48433c!important;border-radius:0!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCompactTransport{width:auto!important;min-width:94px!important;display:grid!important;grid-template-columns:44px 44px!important;margin:0!important;background:transparent!important;border:0!important;align-self:start!important;justify-content:start;padding:0!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow .qaCompactTransport .qaTransportIcon{border:1px solid #66615d!important;background:#242224!important;color:#f9f0e2!important;min-height:44px!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow #qpPlay{background:var(--qa-gold)!important;color:#20190f!important;border-color:var(--qa-gold)!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCompactScrub{width:100%!important;max-width:none!important;min-width:0;margin-inline:auto!important;color:#f0e8dc}
+#qaPrepStudio.qaRefinedEditor .qaFilmstrip{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:clamp(34px,6vw,62px);overflow:hidden;border:1px solid #514435;border-radius:7px;background:#211e1a;pointer-events:none}
+#qaPrepStudio.qaRefinedEditor .qaFilmstrip[hidden]{display:none!important}
+#qaPrepStudio.qaRefinedEditor .qaFilmstrip img{width:100%;height:100%;object-fit:cover;border-inline-end:1px solid #966e3860}
+#qaPrepStudio.qaRefinedEditor .qaFilmstrip::after{content:'';position:absolute;inset-block:0;inset-inline-start:var(--qa-playhead,0%);width:3px;background:#f4cd8a}
+#qaPrepStudio.qaRefinedEditor .qaCompactScrub input{accent-color:var(--qa-gold)!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaCreatorQuick{order:1!important;grid-column:1;background:transparent;border:0;padding:0;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#qaPrepStudio.qaRefinedEditor .qaCreatorQuick :is(button,a){min-height:44px;background:#19191b!important;color:#fbf2e3!important;border:1px solid #a68b60!important;text-align:center;min-width:0;padding:6px!important}
+#qaPrepStudio.qaRefinedEditor .qaCreatorQuick a.qaCreatorPrimary{color:#f1ddff!important;border-color:#bf8aff!important}
+#qaPrepStudio.qaRefinedEditor .qaCreatorQuick .qaCreatorNote{color:var(--qa-muted)}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaUnifiedModeBar{order:2!important;grid-column:1;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:5px!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaUnifiedModeBar>button{min-height:44px!important;background:#1c1b1c!important;color:#f8eedf!important;border-color:#4d4235!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaUnifiedModeBar>button[aria-pressed=true]{background:var(--qa-gold)!important;color:#161109!important;border-color:var(--qa-gold)!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>#qaInlineLibrary{order:3!important;grid-column:1;padding:0!important;margin:0!important}
+#qaPrepStudio.qaRefinedEditor #qaInlineLibrary>summary,.qaRefinedEditor .qaCreatorMore>summary{min-height:44px;align-content:center;padding:0 10px;background:#1d1c1e;color:#faedda;border:1px solid #514439;border-radius:8px;cursor:pointer}
+#qaPrepStudio.qaRefinedEditor #qaInlineLibrary:not([open])>:not(summary){display:none!important}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>:is(.qaSelectedToolFold,.qaCompactSettings,#qaCreatorShelf,.qaReplaceBackground){order:4!important;grid-column:1}
+@media(min-width:950px){
+ #qaWelcome .qaHomeShell:has(.qaRefinedEditor){max-width:1500px!important}
+ :is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace{grid-template-columns:minmax(105px,155px) minmax(0,1fr) minmax(168px,224px);grid-template-rows:auto auto 1fr;gap:10px!important}
+ :is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaActualSideRow{grid-column:2;grid-row:1/4}
+ :is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaUnifiedModeBar{grid-column:1;grid-row:1/4;grid-template-columns:1fr!important}
+ :is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>#qaInlineLibrary{grid-column:3;grid-row:1!important}
+ :is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>.qaCreatorQuick{grid-column:3;grid-row:2;grid-template-columns:1fr;padding:0!important}
+ :is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qpWorkspace>:is(.qaSelectedToolFold,.qaCompactSettings,#qaCreatorShelf,.qaReplaceBackground){grid-column:2}
+}
+#qaPrepStudio.qaRefinedEditor .qaFilmstrip>span{display:block;min-width:0;height:100%;overflow:hidden}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaCompactScrub .qaFilmstrip{grid-column:1/-1}
+/* Avoid a second, legacy canvas in document flow once the editor owns the stage. */
+#qaSceneLib:has(#qaPrepStudio.qaRefinedEditor:not([hidden])) #qslCanvas:not(.qpStage #qslCanvas){display:none!important}
+#qaPrepStudio.qaRefinedEditor,#qaPrepStudio.qaRefinedEditor .qpWorkspace{box-sizing:border-box;min-width:0;max-width:100%}
+/* The old marketing card is deliberately absent from the edit workspace. */
+#qaPrepStudio.qaRefinedEditor .qpMobileHero{display:none!important}
+#qaPrepStudio.qaRefinedEditor .qaSelectedToolFold>.qaDirectImport{padding:5px 0}
+#qaPrepStudio.qaRefinedEditor .qaSelectedToolFold:not([open])>:not(summary){display:none!important}
+#qaPrepStudio.qaRefinedEditor #qaVideoActions{position:relative;z-index:11}
+#qaPrepStudio.qaRefinedEditor .qpStage .qaPersistentBackground{top:auto;bottom:0;height:calc(100% - var(--qa-toolbar-height,70px))}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCutTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;order:0}
+#qaPrepStudio.qaRefinedEditor .qaCutTools button{min-height:44px;background:#201e1e!important;color:#f6ead7!important;border:1px solid #6f5a40!important;font-size:12px!important;padding:4px!important}
+#qaPrepStudio.qaRefinedEditor .qaCutTools #qaCutSave{background:#eac484!important;color:#20180e!important}
+#qaPrepStudio.qaRefinedEditor .qaCutTools [hidden]{display:none!important}
+#qaPrepStudio .qpLane button.qpBlock[aria-pressed=true]{outline:2px solid #f4cd8a;outline-offset:1px}
+:is(body,#qaWelcome) #qaPrepStudio.qaRefinedEditor .qaActualSideRow>.qaCutTools{grid-template-columns:repeat(4,minmax(0,1fr))}
+#qaPrepStudio.qaRefinedEditor .qaCutTools>a,#qaPrepStudio.qaRefinedEditor .qaCutTools>div{grid-column:1/-1}
+#qaPrepStudio.qaRefinedEditor .qaCutTools>div{display:grid;gap:6px;border:1px solid #5b4b36;border-radius:8px;padding:7px;min-width:0}
+#qaPrepStudio.qaRefinedEditor #qaEditCommands>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#qaPrepStudio.qaRefinedEditor .qaCutTools select{width:100%;min-width:0;max-width:100%;min-height:44px}
+#qaPrepStudio.qaRefinedEditor #qaFinalDownload{padding:10px;text-align:center;border-radius:8px;background:#eac484;color:#161109;font-weight:700}
+#qaPrepStudio.qaRefinedEditor .qaCutTools>[hidden]{display:none!important}
+#qaPrepStudio.qaRefinedEditor .qaCutTools #qpStatus{grid-column:1/-1;color:#e4d7c3;margin:0;font:500 12px/1.35 system-ui}
+#qaPrepStudio.qaRefinedEditor .qaCutTools #qpStatus:empty{display:none}

@@ -157,7 +157,7 @@ test('Owner upload can recover retained ZIP and skip confirmed assets',()=>{cons
 
 test('Voice DSP processes recording pitch and tempo and exports effects locally',()=>{const s=file('qa-prep-studio.js');const fn=s.slice(s.indexOf('function voiceDSP('),s.indexOf('let tries=0;'));const out=vm.runInNewContext('const clamp=(v,a,b)=>Math.min(b,Math.max(a,Number(v)||0));'+fn+';const input=Float32Array.from({length:3200},(_,i)=>.3*Math.sin(2*Math.PI*200*i/32000));[voiceDSP(input,32000,0,1,"none",0,1),voiceDSP(input,32000,7,1,"robot",1,1),voiceDSP(input,32000,0,.8,"none",0,1)]');assert.equal(out[0].data.length,3200);assert.equal(out[1].data.length,3200);assert.equal(out[2].data.length,4000);assert(out[1].data.every(Number.isFinite));assert(out[1].data.some((v,i)=>Math.abs(v-out[0].data[i])>.03));assert.match(s,/qa-edited-voice\.wav/);assert.match(s,/addFile\('voice',wav\(s\)/)});
 
-test('Editor entry checks server license and microphone is explicitly requested',()=>{assert.match(file('qa-one-editor.js'),/await window\.qaCheckEditorAccess/);assert.match(file('qa-plans.js'),/a\.editor_active===true/);assert.match(file('qa-prep-studio.js'),/getUserMedia\(\{audio:true\}\)/);assert.match(file('index.html'),/allow="web-share; microphone"/)});
+test('Editor entry checks server license and microphone is explicitly requested',()=>{assert.match(file('qa-one-editor.js'),/await window\.qaCheckEditorAccess/);assert.match(file('qa-plans.js'),/a\.editor_active===true/);assert.match(file('qa-prep-studio.js'),/getUserMedia\(\{audio:true\}\)/);assert.match(file('index.html'),/allow="web-share; microphone(?:;[^"]*)?"/)});
 require('node:test')('native branding works before any asset downloads and falls back on error',()=>{
  const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
  const window={},document={createElement(tag){return {tag,style:{},children:[],append(...items){this.children.push(...items)},addEventListener(type,fn){this[type]=fn},classList:{add(){}}}}};
@@ -179,15 +179,19 @@ test('Homepage keeps all category cards in one collapsed library',()=>{
   assert.match(landing,/showAll\.hidden=true/);
   assert.match(landing,/belowFold=document\.createElement\('details'\)/);
 });
-test('Editor provides branded empty stage and local media recovery',()=>{
+test('Editor provides blank empty stage and local media recovery',()=>{
   const prep=file('qa-prep-studio.js');
   assert.match(prep,/qaBrandPlaceholder\.innerHTML=/);
-  assert.match(prep,/qaBrandMark/);
+  assert.match(prep,/qaBrandPlaceholder\.hidden=true; \/\/ No advertising/);
+  assert.match(prep,/qaClearMedia\.onclick/);
+  assert.doesNotMatch(prep,/store\.delete\('background'\)|store\.delete\('timeline'\)/);
+  assert.match(file('qa-animals.js'),/let effects=\[\]/);
+  assert.doesNotMatch(file('qa-animals.js'),/syncEffects\(\);renderCards\(\);loadBg\(selected\)/);
   assert.doesNotMatch(prep,/qaBrandPlaceholder\.src='\.\/assets\/branding\/hero\.webp'/);
   assert(fs.existsSync(path.join(root,'assets/branding/hero.webp')));
-  assert.match(prep,/qaRestoreBackground\(\);qaRestoreClips\(\)/);
-  assert.match(prep,/function qaSaveClips\(/);
-  assert.match(prep,/qaScheduleClipsSave\(\)/);
+  assert.match(prep,/await qaRestoreBackground\(\);await qaRestoreClips\(\)/);
+  assert.doesNotMatch(prep,/function qaSaveClips\(|function qaSaveBackground\(/);
+  assert.doesNotMatch(prep,/qaScheduleClipsSave\(\)|transaction\('media','readwrite'\)/);
   assert.match(prep,/qaDownloadBackground\.onclick/);
 });
 
@@ -279,4 +283,70 @@ test('Cutout translation preserves the distinct original-preview button',()=>{
  assert.match(cutouts,/button\.dataset\.qaCutoutInsert='true'/);
  assert.match(i18n,/\.qac-card button\[data-qa-cutout-insert\]/);
  assert.doesNotMatch(i18n,/\.qac-card button',t\.insert/);
+});
+
+test('Unified transport supports pause, scene playback and accessible effect toggles',()=>{const p=file('qa-prep-studio.js'),a=file('qa-animals.js');assert.match(p,/if\(running\)\{stop\(\);return\}/);assert.match(p,/qa:scene-transport/);assert.match(p,/qaModernControls/);assert.match(a,/function pausePreview\(/);assert.match(a,/qa:scene-state/);assert.doesNotMatch(a,/if\(effects.length>1\)effects=effects.filter/);assert.match(a,/setAttribute\('aria-pressed',String\(active\)\)/)});
+
+test('Video frame actions are permanent Studio controls with safe browser fallbacks',()=>{
+ const editor=file('qa-prep-studio.js'),html=file('index.html');
+ assert.match(editor,/stage\.prepend\(qaVideoBar\)/);
+ for(const id of ['qaVideoDownload','qaFrameCopy','qaFrameDownload','qaVideoPip']){
+  assert.match(editor,new RegExp("q\\('"+id+"'\\)\\.onclick="));
+ }
+ assert.match(editor,/canvas\.getContext\('2d'\)\.drawImage\(player,0,0\)/);
+ assert.match(editor,/await navigator\.clipboard\.write\(/);
+ assert.match(editor,/document\.pictureInPictureEnabled/);
+ assert.match(html,/clipboard-write; picture-in-picture/);
+});
+
+test('Approved editor layout ships responsively without deleting project content',()=>{
+ const css=file('qa-final-layout.css'),index=file('index.html'),editor=file('qa-prep-studio.js'),library=file('qa-shared-library.js'),creator=file('qa-creator-tools.js');
+ assert.match(index,/qa-final-layout\.css/);
+ assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+ assert.match(css,/@media\(min-width:950px\)/);
+ assert.match(library,/createElement\('details'\);inline.id='qaInlineLibrary'/);
+ assert.match(editor,/qaTimelinePreview\(d\)/);assert.match(editor,/media\.currentTime=frameTime/);
+ assert.match(creator,/controls\.append\(importVideo,importPhoto,firefly/);
+ assert.match(creator,/qa:creator-photo/);
+ assert.match(editor,/toolFold\.append\(qaImportRow,qaReplace,qaReplaceInput,qaDownloadBackground,panel\)/);
+});
+
+test('Real timeline editing splits source offsets and exports locally with an optional PNG layer',()=>{
+ const editor=file('qa-prep-studio.js'),renderer=file('qa-timeline-render.js'),html=file('index.html');
+ const split=editor.slice(editor.indexOf('function qaAtCut('),editor.indexOf('function qaCutState('));
+ const cut=new Function('const qaMinCut=.2;'+split+';return qaAtCut')();
+ assert.deepEqual(cut({ready:true,track:'video',start:2,len:5,offset:1},4),{first:2,second:3,start:4,offset:3});
+ assert.equal(cut({ready:true,track:'video',start:0,len:5,offset:0},.1),null);
+ assert.match(html,/qa-timeline-render\.js/);
+ assert.match(renderer,/canvas\.captureStream\(25\)/);
+ assert.match(renderer,/createMediaElementSource/);
+ assert.match(renderer,/for\(const a of overlays\)contain\(/);
+ assert.match(renderer,/await authorize\(\)!==true/);
+ assert.doesNotMatch(renderer,/fetch\(/);
+});
+
+test('Quick mobile editing is reversible in memory and only the final video is offered for saving',()=>{
+ const editor=file('qa-prep-studio.js'),renderer=file('qa-timeline-render.js');
+ for(const id of ['qaCutOpen','qaTrimStart','qaTrimEnd','qaCutDelete','qaCutUndo','qaObjectDelete'])assert.match(editor,new RegExp("q\\('"+id+"'\\)\\.onclick="));
+ assert.match(editor,/qaUndoStack\.pop\(\)/);
+ assert.match(editor,/qaRippleClip\(clip,clip\.len/);
+ assert.match(editor,/qaFinalDownload/);
+ assert.doesNotMatch(editor,/Uložit projekt s médii|transaction\('media','readwrite'\)/);
+ assert.match(renderer,/const formats=\['video\/mp4;codecs=avc1/);
+});
+
+test('Timeline recording prefers compatible MP4, falls back to WebM, and rejects unavailable encoding',()=>{
+ const source=file('qa-timeline-render.js');
+ const factory=new Function(source.slice(source.indexOf('const formats='),source.indexOf('async function render('))+';return createRecorder')();
+ const calls=[];
+ class Recorder{
+  static isTypeSupported(type){return !type.includes('42001f');}
+  constructor(_,options){calls.push(options.mimeType);if(options.mimeType.includes('avc1'))throw Error('Unsupported tracks');this.mimeType=options.mimeType;}
+ }
+ assert.equal(factory({},Recorder).mimeType,'video/webm;codecs=vp8,opus');
+ assert.deepEqual(calls,['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus']);
+ assert.throws(()=>factory({},class{static isTypeSupported(){return false;}}),{message:'format'});
+ const editor=file('qa-prep-studio.js');
+ assert.match(editor,/if\(exportKey!==qaMediaKey\(\)\)/);
+ assert.match(editor,/if\(qaFinalExportUrl&&qaFinalExportKey!==qaMediaKey\(\)\)qaClearFinalDownload\(\)/);
 });

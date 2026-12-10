@@ -21,7 +21,7 @@ test('mobile editor fully mounts and voice controls are connected',()=>{
    const scene=document.getElementById('qaSceneLib');
    scene.dataset.qaEditorMode='voice';window.dispatchEvent(new CustomEvent('qa:motion-mode',{detail:'voice'}));
    const stage=root?.querySelector('.qpStage'),mode=root?.querySelector('#qpSpeechLanguage'),style=root?.querySelector('#qpSpeechStyle'),voice=root?.querySelector('#qpVoiceChoice'),play=root?.querySelector('#qpPlay');
-   const ok=root?.dataset.qaReady==='true'&&!!stage&&!!mode&&!!style&&root.querySelector('#qaDubExport')?.onclick&&root.querySelector('#qaDubFit')?.checked&&root.querySelector('#qaPortraitRemove')?.onclick&&root.querySelector('#qaPhotoUpscale')?.onclick&&root.querySelector('#qaNeuralGenerate')?.onclick&&root.querySelector('#qaNeuralVoice')?.options.length===10&&root.querySelector('#qaLocalTranslate')?.onclick&&root.querySelector('#qaLocalTranscribe')?.onclick&&root.querySelector('#qaOpenProject')?.onclick&&root.querySelector('#qpSpeechEmotion')?.options.length===8&&!!voice&&!!play?.textContent.trim()&&!!play.onclick&&root.querySelector('#qpVoice').hidden===false&&voice.closest('.qpVoiceComposer')&&root.querySelectorAll('#qpVoiceChoice').length===1;
+   play?.click();const emptyRejected=root?.querySelector('#qpStatus')?.textContent.includes('Add media to the timeline first');const ok=emptyRejected&&play?.getAttribute('aria-pressed')==='false'&&root?.dataset.qaReady==='true'&&!!stage&&!!mode&&!!style&&root.querySelector('#qaDubExport')?.onclick&&root.querySelector('#qaDubFit')?.checked&&root.querySelector('#qaPortraitRemove')?.onclick&&root.querySelector('#qaPhotoUpscale')?.onclick&&root.querySelector('#qaNeuralGenerate')?.onclick&&root.querySelector('#qaNeuralVoice')?.options.length===10&&root.querySelector('#qaLocalTranslate')?.onclick&&root.querySelector('#qaLocalTranscribe')?.onclick&&root.querySelector('#qaOpenProject')?.onclick&&root.querySelector('#qaImportMedia')?.onclick&&root.querySelector('#qaClearMedia')?.onclick&&root.querySelector('.qaBrandPlaceholder')?.hidden&&root.querySelector('.qaReplaceBackground')?.onclick&&root.querySelector('#qpSpeechEmotion')?.options.length===8&&!!voice&&!!play?.textContent.trim()&&!!play.onclick&&root.querySelector('#qpVoice').hidden===false&&voice.closest('.qpVoiceComposer')&&root.querySelectorAll('#qpVoiceChoice').length===1;
    r.textContent=ok?'QA_BROWSER_PASS':'QA_BROWSER_FAIL';
   },300);
   </script></body>`);
@@ -30,4 +30,18 @@ test('mobile editor fully mounts and voice controls are connected',()=>{
   assert.equal(run.status,0,run.error?.message||run.stderr);
   assert.match(run.stdout,/<output id="result">QA_BROWSER_PASS<\/output>/,run.stdout.match(/<output id="result">[^<]*/)?.[0]||run.stderr);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+// Regression: short projects must stop at their actual end, not at a fixed 30 seconds.
+test('timeline duration and Stop transport honor the project state',()=>{
+ const s=fs.readFileSync(path.join(__dirname,'..','qa-prep-studio.js'),'utf8');
+ const duration=s.match(/function duration\(\)\{[^\n]+\}/)[0];
+ const get=new Function('clips','MAX',duration+';return duration()');
+ assert.equal(get([],120),0);
+ assert.equal(get([{start:0,len:5}],120),5);
+ assert.equal(get([{start:0,len:5},{start:7,len:2.5}],120),9.5);
+ assert.equal(get([{start:110,len:30}],120),120);
+ const handler=s.match(/q\('qpPause'\)\.onclick=([^;]+;[^;]+;[^}]+\})/)[1];
+ const result=new Function('let position=4,stopped=false,preview=null;const stop=()=>{stopped=true},sync=play=>{preview=[position,play]};('+handler+')();return {position,stopped,preview}')();
+ assert.deepEqual(result,{position:0,stopped:true,preview:[0,false]});
 });

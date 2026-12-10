@@ -40,7 +40,7 @@ function mount(){
  moreMedia.onclick=()=>workspace.querySelector('.qaDirectImport input')?.click();
  if(toolBar){
   for(const button of [...toolBar.querySelectorAll('button[data-media-mode]')]){
-   if(!['image','video','voice','sound','backgrounds','objects'].includes(button.dataset.mediaMode))moreGrid.append(button);
+   if(!['image','video','voice'].includes(button.dataset.mediaMode))moreGrid.append(button);
   }
   moreGrid.append(moreMedia);toolBar.append(more);
  }
@@ -53,7 +53,9 @@ function mount(){
  const photo=element('input',null,{type:'file',accept:'image/png,image/jpeg,image/webp,image/avif',hidden:true,id:'qaCreatorPhoto'});
  importVideo.onclick=()=>video.click();
  video.onchange=()=>{const file=video.files?.[0];video.value='';if(file)window.dispatchEvent(new CustomEvent('qa:creator-video',{detail:file}));};
- controls.append(firefly,importVideo,importPhoto,note,video);
+ const quickPhoto=element('input',null,{type:'file',accept:'image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp',hidden:true,id:'qaQuickPhoto'});
+ quickPhoto.onchange=()=>{const file=quickPhoto.files?.[0];quickPhoto.value='';if(file)window.dispatchEvent(new CustomEvent('qa:creator-photo',{detail:file}));};
+ controls.append(importVideo,importPhoto,firefly,note,video,quickPhoto);
 
  const shelf=element('details','qaCreatorShelf',{id:'qaCreatorShelf'});
  const summary=element('summary','qaCreatorSummary');
@@ -84,7 +86,7 @@ function mount(){
   for(const [card,f,index] of cards)card.setAttribute('aria-pressed',String(f===format&&index===slot));
   redraw();
  }
- importPhoto.onclick=()=>{if(!active)choose(formats[0]);photo.click();};
+ importPhoto.onclick=()=>quickPhoto.click();
  pick.onclick=()=>photo.click();
  title.oninput=redraw;
  photo.onchange=()=>{
