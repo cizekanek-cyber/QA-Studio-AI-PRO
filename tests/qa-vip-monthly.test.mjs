@@ -68,5 +68,14 @@ test('server grants require an actually paid invoice and disregard duplicate and
  assert.equal(grant.period_end,expiry);assert.deepEqual(auth(),grant);
  assert.equal(vipSubscriptionState(sub,invoice,{...charge,amount_refunded:10000},VIP_PRICE_ID,epoch)?.status,'unpaid');
  assert.equal(vipSubscriptionState({...sub,status:'canceled'},invoice,charge,VIP_PRICE_ID,epoch)?.status,'canceled');
+ for (const status of ['past_due','incomplete','paused','trialing']) {
+  assert.equal(vipSubscriptionState({...sub,status},invoice,charge,VIP_PRICE_ID,epoch)?.status,'unpaid');
+ }
+ assert.equal(vipSubscriptionState(sub,{...invoice,status:'open'},charge,VIP_PRICE_ID,epoch)?.status,'unpaid');
+ assert.equal(vipSubscriptionState(sub,{...invoice,id:'in_previous'},charge,VIP_PRICE_ID,epoch)?.status,'unpaid');
+ assert.equal(vipSubscriptionState(sub,invoice,{...charge,amount_refunded:1},VIP_PRICE_ID,epoch)?.status,'unpaid');
+ assert.equal(vipSubscriptionState(sub,invoice,{...charge,disputed:true},VIP_PRICE_ID,epoch)?.status,'unpaid');
+ assert.equal(vipSubscriptionState(sub,invoice,charge,VIP_PRICE_ID,Date.parse(expiry))?.status,'unpaid');
+
  assert.equal(vipSubscriptionState({...sub,livemode:false},invoice,charge,VIP_PRICE_ID,epoch),null);
 });
