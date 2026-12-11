@@ -12,6 +12,25 @@ function waitFor(el,event,signal,action){
  });
 }
 const order=['image','motion','video'];
+// Coordinates are fractions of the untransformed layer, for DOM and canvas alike.
+function pose(preset,seconds,duration){
+ const t=Math.max(0,Math.min(1,seconds/Math.max(.2,duration))),e=t*t*(3-2*t);
+ switch(preset){
+  case 'zoom':return {x:0,y:0,scale:1+.18*e};
+  case 'left':return {x:.058*(1-2*e),y:0,scale:1.15};
+  case 'right':return {x:.058*(2*e-1),y:0,scale:1.15};
+  case 'float':return {x:0,y:.042*Math.sin(Math.PI*2*seconds/2.6),scale:1.1};
+  default:return {x:0,y:0,scale:1};
+ }
+}
+function drawMotion(ctx,image,x,y,w,h,preset,seconds,duration,clip=false){
+ const p=pose(preset,seconds,duration);
+ if(!preset||preset==='none'){contain(ctx,image,x,y,w,h);return;}
+ ctx.save();
+ if(clip){ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();}
+ ctx.translate(x+w*(.5+p.x),y+h*(.5+p.y));ctx.scale(p.scale,p.scale);
+ contain(ctx,image,-w/2,-h/2,w,h);ctx.restore();
+}
 function visualAt(entries,time){
  return entries.filter(x=>order.includes(x.track)&&time>=x.start&&time<x.start+x.len)
  .sort((a,b)=>order.indexOf(b.track)-order.indexOf(a.track)||b.id-a.id)[0];
@@ -23,8 +42,8 @@ function contain(ctx,image,x,y,w,h){
  ctx.drawImage(image,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
 }
 const formats=['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
-function createRecorder(stream,Recorder=window.MediaRecorder){
- for(const mimeType of formats){
+function createRecorder(stream,Recorder=window.MediaRecorder,audio=true){
+ for(const mimeType of (audio?formats:formats.map(m=>m.replace(/,(mp4a\.40\.2|opus)$/, '')))){
   if(typeof Recorder.isTypeSupported==='function'&&!Recorder.isTypeSupported(mimeType))continue;
   try{return new Recorder(stream,{mimeType,videoBitsPerSecond:4300000,audioBitsPerSecond:128000});}catch{}
  }
@@ -33,22 +52,22 @@ function createRecorder(stream,Recorder=window.MediaRecorder){
 async function render({clips,overlays=[],background,signal,onProgress=()=>{},authorize=async()=>true}){
  const max=Math.max(0,...clips.map(c=>c.start+c.len));
  if(!(max>0&&max<=120)||!clips.some(c=>order.includes(c.track)))throw Error('timeline');
- const Audio=window.AudioContext||window.webkitAudioContext;
- if(!window.MediaRecorder||!Audio||!HTMLCanvasElement.prototype.captureStream)throw Error('format');
+ const hasAudio=clips.some(c=>c.track!=='image'),Audio=window.AudioContext||window.webkitAudioContext;
+ if(!window.MediaRecorder||(hasAudio&&!Audio)||!HTMLCanvasElement.prototype.captureStream)throw Error('format');
  if(document.hidden)throw Error('hidden');
  let stream,rec,raf,cancelRecorder,mix;
- const assets=[],ac=new Audio(),urls=[];
+ const assets=[],ac=hasAudio?new Audio():null,urls=[];
  const close=()=>{
   if(raf)cancelAnimationFrame(raf);
   for(const a of assets){if(a.track==='image')continue;a.el.pause();a.el.removeAttribute('src');a.el.load();}
-  stream?.getTracks().forEach(x=>x.stop());mix?.stream.getTracks().forEach(x=>x.stop());ac.close().catch(()=>{});
+  stream?.getTracks().forEach(x=>x.stop());mix?.stream.getTracks().forEach(x=>x.stop());ac?.close().catch(()=>{});
   for(const u of urls)URL.revokeObjectURL(u);
  };
  try{
-  await ac.resume();
+  if(ac)await ac.resume();
   if(await authorize()!==true)throw Error('access');
   if(signal.aborted)throw abortError();
-  mix=ac.createMediaStreamDestination();
+  mix=ac?.createMediaStreamDestination();
   await Promise.all(clips.map(async clip=>{
    const url=URL.createObjectURL(clip.file);urls.push(url);
    if(clip.track==='image'){
@@ -69,15 +88,15 @@ async function render({clips,overlays=[],background,signal,onProgress=()=>{},aut
   const paint=(time)=>{
    ctx.fillStyle='#101014';ctx.fillRect(0,0,canvas.width,canvas.height);
    const v=visualAt(assets,time);
-   if(v)contain(ctx,v.el,0,0,canvas.width,canvas.height);
+   if(v)drawMotion(ctx,v.el,0,0,canvas.width,canvas.height,v.motion,time-v.start,v.len,true);
    else if(background)contain(ctx,background,0,0,canvas.width,canvas.height);
-   for(const a of overlays)contain(ctx,a.image,a.x*canvas.width,a.y*canvas.height,a.w*canvas.width,a.h*canvas.height);
+   for(const a of overlays)drawMotion(ctx,a.image,a.x*canvas.width,a.y*canvas.height,a.w*canvas.width,a.h*canvas.height,a.motion,time,max);
    return v;
   };
   paint(0);
   stream=canvas.captureStream(25);
-  for(const track of mix.stream.getAudioTracks())stream.addTrack(track);
-  rec=createRecorder(stream);
+  if(mix)for(const track of mix.stream.getAudioTracks())stream.addTrack(track);
+  rec=createRecorder(stream,window.MediaRecorder,hasAudio);
   return await new Promise((resolve,reject)=>{
    const chunks=[];let ended=false,failed=null,lastProgress=0;
    const finish=error=>{
@@ -124,5 +143,5 @@ async function render({clips,overlays=[],background,signal,onProgress=()=>{},aut
   close();
  }
 }
-window.QATimelineRender=Object.freeze({render});
+window.QATimelineRender=Object.freeze({render,pose});
 })();
