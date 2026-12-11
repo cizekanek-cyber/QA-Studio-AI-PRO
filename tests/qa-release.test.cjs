@@ -320,7 +320,7 @@ test('Real timeline editing splits source offsets and exports locally with an op
  assert.match(html,/qa-timeline-render\.js/);
  assert.match(renderer,/canvas\.captureStream\(25\)/);
  assert.match(renderer,/createMediaElementSource/);
- assert.match(renderer,/for\(const a of overlays\)contain\(/);
+ assert.match(renderer,/for\(const a of overlays\)drawMotion\(ctx,a\.image,a\.x\*canvas\.width,a\.y\*canvas\.height,a\.w\*canvas\.width,a\.h\*canvas\.height,a\.motion,time,max\)/);
  assert.match(renderer,/await authorize\(\)!==true/);
  assert.doesNotMatch(renderer,/fetch\(/);
 });
@@ -349,4 +349,21 @@ test('Timeline recording prefers compatible MP4, falls back to WebM, and rejects
  const editor=file('qa-prep-studio.js');
  assert.match(editor,/if\(exportKey!==qaMediaKey\(\)\)/);
  assert.match(editor,/if\(qaFinalExportUrl&&qaFinalExportKey!==qaMediaKey\(\)\)qaClearFinalDownload\(\)/);
+});
+
+
+test('Timeline PNG motion preserves static geometry and restores canvas transforms',()=>{
+ const sandbox={window:{}};
+ const source=file('qa-timeline-render.js');
+ vm.runInNewContext(source.replace('window.QATimelineRender=Object.freeze({render,pose});','window.QATimelineRender=Object.freeze({render,pose,drawMotion});'),sandbox);
+ const {drawMotion,pose}=sandbox.window.QATimelineRender;
+ const calls=[],ctx={drawImage:(...a)=>calls.push(['drawImage',...a]),save:()=>calls.push(['save']),restore:()=>calls.push(['restore']),translate:(...a)=>calls.push(['translate',...a]),scale:(...a)=>calls.push(['scale',...a])};
+ const png={naturalWidth:100,naturalHeight:50};
+ drawMotion(ctx,png,10,20,200,200,'none',0,2);
+ assert.deepEqual(calls,[['drawImage',png,10,70,200,100]]);
+ calls.length=0;
+ drawMotion(ctx,png,10,20,200,200,'zoom',2,2);
+ assert.deepEqual(calls,[['save'],['translate',110,120],['scale',1.18,1.18],['drawImage',png,-100,-50,200,100],['restore']]);
+ assert.equal(pose('left',0,2).x,.058);
+ assert.equal(pose('left',2,2).x,-.058);
 });
