@@ -313,9 +313,14 @@ test('Approved editor layout ships responsively without deleting project content
 
 test('Real timeline editing splits source offsets and exports locally with an optional PNG layer',()=>{
  const editor=file('qa-prep-studio.js'),renderer=file('qa-timeline-render.js'),html=file('index.html');
- const split=editor.slice(editor.indexOf('function qaAtCut('),editor.indexOf('function qaCutState('));
+ // Load just the calculation; browser-only event bindings may follow it.
+ const cutStart=editor.indexOf('function qaAtCut('),cutEnd=editor.indexOf('\n}',cutStart);
+ assert.ok(cutStart>=0&&cutEnd>cutStart,'qaAtCut helper must be present');
+ const split=editor.slice(cutStart,cutEnd+2);
  const cut=new Function('const qaMinCut=.2;'+split+';return qaAtCut')();
  assert.deepEqual(cut({ready:true,track:'video',start:2,len:5,offset:1},4),{first:2,second:3,start:4,offset:3});
+ assert.deepEqual(cut({ready:true,track:'image',start:2,len:5,offset:1},4),{first:2,second:3,start:4,offset:0});
+ assert.equal(cut({ready:false},4),null);
  assert.equal(cut({ready:true,track:'video',start:0,len:5,offset:0},.1),null);
  assert.match(html,/qa-timeline-render\.js/);
  assert.match(renderer,/canvas\.captureStream\(25\)/);
