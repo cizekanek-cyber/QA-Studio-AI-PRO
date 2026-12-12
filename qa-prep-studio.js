@@ -687,7 +687,7 @@ qaReplace.after(qaDownloadBackground);
 const qaOriginalSetBackground=qaSetBackground;
 qaSetBackground=function(file){
  if(!file?.type?.startsWith('image/'))return;
- qaOriginalSetBackground(file);qaDownloadBackground.hidden=false;
+ qaOriginalSetBackground(file);qaDownloadBackground.hidden=false;if(q('qaCutMotion'))qaCutState();
  window.dispatchEvent(new CustomEvent('qa:scene-background',{detail:file}));
 };
 const qaReadOldDraft=document.createElement('button');qaReadOldDraft.type='button';
@@ -725,6 +725,7 @@ let qaFilmstripKey='',qaFilmstripRun=null;
 const qaCutTools=document.createElement('div');qaCutTools.className='qaCutTools';
 qaCutTools.innerHTML=btn('qaCutOpen','Střih','Edit')+
  btn('qaCutObject','Vložit objekt','Add object')+
+ btn('qaCutMotion','Pohyb','Motion')+
  btn('qaCutUndo','Zpět','Undo')+
  btn('qaCutSave','Uložit video','Save video')+
  btn('qaCutCancel','Zrušit export','Cancel export')+
@@ -732,11 +733,22 @@ qaCutTools.innerHTML=btn('qaCutOpen','Střih','Edit')+
  '<div id="qaEditCommands" hidden><label>'+span('Vybraný klip','Selected clip')+'<select id="qaClipPicker"></select></label>'+
  '<div>'+btn('qaCutSplit','Rozdělit','Split')+btn('qaTrimStart','Zkrátit začátek','Trim start')+
  btn('qaTrimEnd','Zkrátit konec','Trim end')+btn('qaCutDelete','Smazat klip','Delete clip')+'</div></div>'+
+ '<div id="qaMotionCommands" hidden><label>'+span('Co se má pohybovat?','Animate which layer?')+'<select id="qaMotionTarget"></select></label>'+
+ '<label>'+span('Pohyb','Motion')+'<select id="qaMotionPreset"></select></label>'+btn('qaMotionUseBackground','Přidat pozadí na osu','Add background to timeline')+
+ '<small id="qaMotionHint" role="status"></small></div>'+
  '<div id="qaObjectCommands" hidden><label>'+span('Velikost objektu','Object size')+'<input id="qaObjectSize" type="range" min="15" max="90" value="40"></label>'+
  btn('qaObjectDelete','Odebrat objekt','Remove object')+'</div>';
 scrub.after(qaCutTools);qaCutTools.append(q('qpStatus'));
 q('qaCutOpen').setAttribute('aria-controls','qaEditCommands');q('qaCutOpen').setAttribute('aria-expanded','false');
-q('qaCutOpen').onclick=()=>{const p=q('qaEditCommands');p.hidden=!p.hidden;q('qaCutOpen').setAttribute('aria-expanded',String(!p.hidden));};
+function qaToggleEditPanel(panel,button){
+ const show=q(panel).hidden;
+ for(const [p,b] of [['qaEditCommands','qaCutOpen'],['qaMotionCommands','qaCutMotion']]){
+  q(p).hidden=!show||p!==panel;q(b).setAttribute('aria-expanded',String(show&&b===button));
+ }
+}
+q('qaCutOpen').onclick=()=>qaToggleEditPanel('qaEditCommands','qaCutOpen');
+q('qaCutMotion').setAttribute('aria-controls','qaMotionCommands');q('qaCutMotion').setAttribute('aria-expanded','false');
+q('qaCutMotion').onclick=()=>{qaToggleEditPanel('qaMotionCommands','qaCutMotion');qaMotionInputs(true);};
 const qaOverlayInput=document.createElement('input');qaOverlayInput.type='file';qaOverlayInput.accept='image/png,image/webp,.png,.webp';qaOverlayInput.hidden=true;qaCutTools.append(qaOverlayInput);
 q('qaCutObject').onclick=()=>qaOverlayInput.click();
 qaOverlayInput.onchange=async()=>{
@@ -752,7 +764,7 @@ qaOverlayInput.onchange=async()=>{
 };
 let qaSelectedClip=null,qaExportJob=null,qaFinalExportUrl='',qaFinalExportKey='';
 function qaMediaKey(){
- return JSON.stringify([clips.map(c=>[c.id,c.track,c.ready,c.url,c.start,c.len,c.offset,c.volume]),qaBackground.getAttribute('src'),[...stage.querySelectorAll('.qaPreviewCutout')].map(img=>[img.getAttribute('src'),img.style.cssText])]);
+ return JSON.stringify([clips.map(c=>[c.id,c.track,c.ready,c.url,c.start,c.len,c.offset,c.volume,c.motion]),qaBackground.getAttribute('src'),[...stage.querySelectorAll('.qaPreviewCutout')].map(img=>[img.getAttribute('src'),img.dataset.qaMotion,img.style.left,img.style.top,img.style.width,img.style.height,img.style.maxHeight])]);
 }
 function qaClearFinalDownload(){
  if(qaFinalExportUrl)URL.revokeObjectURL(qaFinalExportUrl);
@@ -769,6 +781,62 @@ function qaAtCut(c,at){
  const first=Math.round((at-c.start)*1000)/1000,second=Math.round((c.len-first)*1000)/1000;
  return first>=qaMinCut&&second>=qaMinCut?{first,second,start:Math.round((c.start+first)*1000)/1000,offset:c.track==='image'?0:Math.round((c.offset+first)*1000)/1000}:null;
 }
+const qaMotionPresets=[['none','Bez pohybu','None'],['zoom','Přiblížení','Zoom in'],['left','Posun vlevo','Pan left'],['right','Posun vpravo','Pan right'],['float','Jemné houpání','Gentle float']];
+const qaVisualTracks=['image','motion','video'];
+function qaMotionLayers(){
+ const v=clips.filter(c=>c.ready&&qaVisualTracks.includes(c.track)).map(c=>({id:'c'+c.id,clip:c,label:c.name}));
+ return v.concat([...stage.querySelectorAll('.qaPreviewCutout')].map((image,i)=>({id:'o'+i,image,label:t('Objekt','Object')+' '+(i+1)+' · '+image.alt})));
+}
+function qaMotionInputs(preferCurrent=false){
+ const target=q('qaMotionTarget'),preset=q('qaMotionPreset'),layers=qaMotionLayers(),lang=t('cs','en');
+ const old=target.value,wanted=qaSelectedObject?.isConnected?layers.find(x=>x.image===qaSelectedObject)?.id:(qaSplitTarget()?'c'+qaSplitTarget().id:null);
+ target.replaceChildren(...layers.map(l=>new Option(l.label,l.id)));
+ target.value=preferCurrent&&layers.some(l=>l.id===wanted)?wanted:layers.some(l=>l.id===old)?old:layers.find(l=>l.id===wanted)?.id||layers[0]?.id||'';
+ preset.replaceChildren(...qaMotionPresets.map(([id,cs,en])=>new Option(lang==='cs'?cs:en,id)));
+ qaMotionSelected();target.disabled=Boolean(qaExportJob);
+}
+function qaMotionSelected(){
+ const layer=qaMotionLayers().find(l=>l.id===q('qaMotionTarget').value),select=q('qaMotionPreset');
+ const ready=clips.some(c=>c.ready&&qaVisualTracks.includes(c.track));
+ select.disabled=!ready||!layer||Boolean(qaExportJob);select.value=layer?.clip?.motion||layer?.image?.dataset.qaMotion||'none';
+ q('qaMotionUseBackground').hidden=ready||!qaCurrentBackground;
+ q('qaMotionUseBackground').disabled=Boolean(qaExportJob)||clips.some(c=>!c.ready&&c.track==='image');
+ const hint=ready?t('Náhled spustíš tlačítkem Přehrát. Pohyb zůstane i ve videu.','Press Play to preview. Motion is included in the exported video.'):t('Nejdřív přidej na osu fotku nebo video.','First add a photo or video to the timeline.');
+ if(q('qaMotionHint').textContent!==hint)q('qaMotionHint').textContent=hint;
+ return layer;
+}
+q('qaMotionTarget').onchange=qaMotionSelected;
+q('qaMotionUseBackground').onclick=async()=>{
+ if(!qaCurrentBackground||qaExportJob||await window.qaCheckEditorAccess?.()!==true)return;
+ if(!qaCurrentBackground||clips.some(c=>qaVisualTracks.includes(c.track)))return;
+ const clip=addFile('image',qaCurrentBackground,t('Pozadí','Background'));
+ if(clip){qaKeepUndo(()=>{clips=clips.filter(c=>c!==clip);URL.revokeObjectURL(clip.url);});status('Pozadí přidáno na časovou osu.','Background added to the timeline.');}
+};
+q('qaMotionPreset').onchange=()=>{
+ const preset=q('qaMotionPreset').value,layer=qaMotionLayers().find(l=>l.id===q('qaMotionTarget').value);
+ if(!layer||qaExportJob||!qaMotionPresets.some(x=>x[0]===preset))return;
+ const prev=layer.clip?.motion||layer.image?.dataset.qaMotion||'none';
+ if(prev===preset)return;
+ const set=id=>{if(layer.clip)layer.clip.motion=id;else layer.image.dataset.qaMotion=id;};
+ const before=position;
+ set(preset);if(layer.clip)position=layer.clip.start;
+ qaKeepUndo(()=>{set(prev);position=before;qaMotionSelected();});stop();sync(false);
+ status('Pohyb nastaven. Klepni na Přehrát.','Motion set. Press Play to preview.');
+};
+function qaPaintMotion(el,mode,seconds,length,clip=false){
+ const p=window.QATimelineRender?.pose(mode,seconds,length);
+ const moving=Boolean(p&&mode&&mode!=='none');
+ el.style.translate=moving?(p.x*100)+'% '+(p.y*100)+'%':'';
+ el.style.scale=moving?String(p.scale):'';
+ if(!clip)return;
+ const inset=(v)=>Math.max(0,100*v/p.scale)+'%',radius=moving?(p.scale-1)/2:0;
+ el.style.clipPath=moving?'inset('+[radius-p.y,radius+p.x,radius+p.y,radius-p.x].map(inset).join(' ')+' round 10px)':'';
+}
+function qaMotionPreview(clip){
+ const el=player.hidden?preview:player;
+ for(const image of stage.querySelectorAll('.qaPreviewCutout'))qaPaintMotion(image,image.dataset.qaMotion,position,duration());
+ qaPaintMotion(el,clip?.motion,clip?position-clip.start:0,clip?.len||0,true);
+}
 function qaCutState(){
  if(qaFinalExportUrl&&qaFinalExportKey!==qaMediaKey())qaClearFinalDownload();
  const selected=qaSplitTarget(),part=qaAtCut(selected,position),dragging=q('qaObjectSize').matches(':active');
@@ -778,6 +846,8 @@ function qaCutState(){
  q('qaTrimEnd').disabled=lock||!selected||relative<min-.001||relative>=selected.len-.001;
  q('qaCutDelete').disabled=lock||!selected;
  q('qaCutUndo').disabled=lock||!qaUndoStack.length;
+ q('qaCutMotion').disabled=lock||!window.QATimelineRender?.pose;
+ if(!q('qaMotionCommands').hidden){q('qaMotionTarget').disabled=lock;qaMotionSelected();}
  q('qaCutSave').disabled=lock||!clips.some(c=>c.ready&&['image','motion','video'].includes(c.track));
  q('qaCutCancel').hidden=!qaExportJob;
  q('qaObjectCommands').hidden=!qaSelectedObject?.isConnected;
@@ -787,6 +857,7 @@ function qaResetUndo(){for(const item of qaUndoStack.splice(0))item.discard?.();
 function qaKeepUndo(run,discard){
  qaUndoStack.push({run,discard});
  if(qaUndoStack.length>12)qaUndoStack.shift()?.discard?.();
+ if(!q('qaMotionCommands').hidden)qaMotionInputs();
  qaCutState();
 }
 q('qaCutUndo').onclick=()=>{
@@ -839,7 +910,7 @@ q('qaCutSplit').onclick=()=>{
  stop();const len=clip.len,at=position,prev=qaSelectedClip;
  const right=addFile(clip.track,clip.file,clip.name,clip.source,part.start);
  if(!right)return;
- clip.len=part.first;right.offset=part.offset;right.len=part.second;right.volume=clip.volume;right.qaSavedLen=part.second;
+ clip.len=part.first;right.offset=part.offset;right.len=part.second;right.volume=clip.volume;right.motion=clip.motion;right.qaSavedLen=part.second;
  qaSelectedClip=right.id;qaKeepUndo(()=>{clips=clips.filter(c=>c!==right);right.el.pause?.();URL.revokeObjectURL(right.url);clip.len=len;position=at;qaSelectedClip=prev;});
  render();sync(false);
  status('Klip rozdělen na dvě samostatné části.','Clip split into two separate parts.');
@@ -855,16 +926,21 @@ q('qaObjectSize').addEventListener('focus',()=>{qaSizeBefore=qaSelectedObject?.s
 q('qaObjectSize').oninput=e=>{if(qaSelectedObject){qaSelectedObject.style.width=e.target.value+'%';qaSelectedObject.style.height='auto';qaSelectedObject.style.maxHeight='60%';}};
 q('qaObjectSize').onchange=()=>{const el=qaSelectedObject,before=qaSizeBefore;if(el&&before){qaKeepUndo(()=>{el.style.cssText=before;qaSelectedObject=el;});qaSizeBefore=el.style.cssText;}};
 function qaTimelineOverlays(){
- const viewport=(player.hidden?preview:player).getBoundingClientRect();
+ function baseBox(el){
+  const before=[el.style.translate,el.style.scale];el.style.translate='';el.style.scale='';
+  const box=el.getBoundingClientRect();[el.style.translate,el.style.scale]=before;return box;
+ }
+ const viewport=baseBox(player.hidden?preview:player);
  return [...stage.querySelectorAll('.qaPreviewCutout')].filter(el=>el.complete&&el.naturalWidth).map(image=>{
-  const box=image.getBoundingClientRect();
-  return {image,x:(box.left-viewport.left)/viewport.width,y:(box.top-viewport.top)/viewport.height,w:box.width/viewport.width,h:box.height/viewport.height};
+  const box=baseBox(image);
+  return {image,motion:image.dataset.qaMotion,x:(box.left-viewport.left)/viewport.width,y:(box.top-viewport.top)/viewport.height,w:box.width/viewport.width,h:box.height/viewport.height};
  }).filter(x=>[x.x,x.y,x.w,x.h].every(Number.isFinite));
 }
 q('qaCutSave').onclick=async()=>{
  if(qaExportJob)return;
  const loaded=clips.filter(c=>c.ready);
  if(loaded.length!==clips.length){status('Počkej, až se klipy načtou.','Wait for the clips to load.');return;}
+ if([...stage.querySelectorAll('.qaPreviewCutout')].some(image=>!image.complete||!image.naturalWidth)){status('Některý vložený objekt ještě není připravený.','An inserted object is not yet ready.');return;}
  if(!window.QATimelineRender?.render){status('Export sestřihu není v tomto prohlížeči dostupný.','Timeline export is unavailable.');return;}
  qaClearFinalDownload();
  const controller=new AbortController();qaExportJob=controller;qaCutState();stop();stopSound();cancelVoice();
@@ -1352,7 +1428,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  });
  window.addEventListener('qa:motion-import',e=>{if(e.detail?.file)addFile('motion',e.detail.file,e.detail.file.name||'Motion.webm',e.detail.duration)});
  function remove(id){stop();const c=clips.find(x=>x.id===id);if(!c)return;c.el.pause?.();URL.revokeObjectURL(c.url);clips=clips.filter(x=>x!==c);render();if(stage.dataset.qaSurface==='media'&&!stage.classList.contains('qaImageEditing'))sync(false);}
- function render(){refreshDubVideos();const d=duration();qaUpdateClipPicker();qaTimelinePreview(d);q('qpSeek').max=d;position=Math.min(position,d);q('qpSeek').value=position;clock();const lanes=q('qpLanes');lanes.replaceChildren();for(const track of tracks){const lane=document.createElement('div');lane.className='qpLane';const title=document.createElement('span');title.textContent=label(track);const rail=document.createElement('div');rail.className='qpRail';for(const c of clips.filter(x=>x.track===track)){const b=document.createElement('button');b.type='button';b.className='qpBlock';b.disabled=!c.ready;b.setAttribute('aria-pressed',String(qaSelectedClip===c.id));b.dataset.clipId=c.id;b.onclick=()=>qaSelectClip(c.id);b.style.cssText='left:'+c.start/d*100+'%;width:'+c.len/d*100+'%;background:'+colors[track];b.textContent=c.name;rail.append(b)}lane.append(title,rail);lanes.append(lane)}
+ function render(){if(!q('qaMotionCommands').hidden)qaMotionInputs();refreshDubVideos();const d=duration();qaUpdateClipPicker();qaTimelinePreview(d);q('qpSeek').max=d;position=Math.min(position,d);q('qpSeek').value=position;clock();const lanes=q('qpLanes');lanes.replaceChildren();for(const track of tracks){const lane=document.createElement('div');lane.className='qpLane';const title=document.createElement('span');title.textContent=label(track);const rail=document.createElement('div');rail.className='qpRail';for(const c of clips.filter(x=>x.track===track)){const b=document.createElement('button');b.type='button';b.className='qpBlock';b.disabled=!c.ready;b.setAttribute('aria-pressed',String(qaSelectedClip===c.id));b.dataset.clipId=c.id;b.onclick=()=>qaSelectClip(c.id);b.style.cssText='left:'+c.start/d*100+'%;width:'+c.len/d*100+'%;background:'+colors[track];b.textContent=c.name;rail.append(b)}lane.append(title,rail);lanes.append(lane)}
   const list=q('qpClips');list.replaceChildren();for(const c of clips){const item=document.createElement('div');item.className='qpClip';const title=document.createElement('strong');title.textContent=label(c.track)+' · '+c.name;item.append(title);const grid=document.createElement('div');grid.className='qpGrid';for(const [key,a,b,min,max,step] of [['start','Start na ose (s)','Timeline start (s)',0,MAX-.2,.1],['offset','Začátek zdroje (s)','Source start (s)',0,Math.max(0,c.source-.2),.1],['len','Délka (s)','Length (s)',.2,Math.min(MAX,c.source),.1],['volume','Hlasitost','Volume',0,1,.1]]){if(c.track==='image'&&['offset','volume'].includes(key))continue;const l=document.createElement('label');l.textContent=t(a,b);const inp=document.createElement('input');inp.type='number';inp.min=min;inp.max=max;inp.step=step;inp.value=Number(c[key].toFixed(2));inp.disabled=!c.ready;inp.onchange=()=>{stop();c[key]=clamp(inp.value,min,max);c.len=qaProjectClipLength(c.track,c.source,c.start,c.offset,c.len);render();if(stage.dataset.qaSurface==='media'&&!stage.classList.contains('qaImageEditing'))sync(false);};l.append(inp);grid.append(l)}const del=document.createElement('button');del.type='button';del.textContent=t('Odebrat','Remove');del.onclick=()=>remove(c.id);item.append(grid,del);list.append(item)}
  }
  function clock(){
@@ -1367,7 +1443,7 @@ q('qpScene').onclick=()=>{try{document.getElementById('qslCanvas').toBlob(b=>{if
  function mediaAt(c,time,play){const target=c.offset+time-c.start;if(Math.abs(c.el.currentTime-target)>.45||!play)try{c.el.currentTime=target}catch{}c.el.volume=c.volume;if(play&&c.el.paused)c.el.play().catch(()=>{});if(!play)c.el.pause()}
  function sync(play){const active=clips.filter(c=>c.ready&&position>=c.start&&position<c.start+c.len);const visual=active.filter(c=>['image','motion','video'].includes(c.track)).sort((a,b)=>tracks.indexOf(b.track)-tracks.indexOf(a.track)||b.id-a.id)[0];for(const c of clips){if(c.track==='image')continue;if(active.includes(c)&&['voice','sound','effects'].includes(c.track))mediaAt(c,position,play);else c.el.pause?.()}
   qaBarClip=visual&&visual.track!=='image'?visual:null;
-  if(visual&&visual.track!=='image'){preview.hidden=true;player.hidden=false;if(visualId!==visual.id){player.src=visual.url;visualId=visual.id}const target=visual.offset+position-visual.start;if(Math.abs(player.currentTime-target)>.45||!play)try{player.currentTime=target}catch{}player.volume=visual.volume;if(play&&player.paused)player.play().catch(()=>{});if(!play)player.pause()}else{player.pause();player.hidden=true;preview.hidden=false;visualId=null;paintImage(visual?.el)}qaBarState();clock()
+  if(visual&&visual.track!=='image'){preview.hidden=true;player.hidden=false;if(visualId!==visual.id){player.src=visual.url;visualId=visual.id}const target=visual.offset+position-visual.start;if(Math.abs(player.currentTime-target)>.45||!play)try{player.currentTime=target}catch{}player.volume=visual.volume;if(play&&player.paused)player.play().catch(()=>{});if(!play)player.pause()}else{player.pause();player.hidden=true;preview.hidden=false;visualId=null;paintImage(visual?.el)}qaMotionPreview(visual);qaBarState();clock()
  }
  function syncTransport(){const button=q('qpPlay'),active=running||sceneRunning;button.dataset.cs=active?'⏸ Pozastavit':'▶ Přehrát';button.dataset.en=active?'⏸ Pause':'▶ Play';button.dataset.symbol=active?'Ⅱ':'▶';button.textContent=t(button.dataset.cs,button.dataset.en);button.title=button.textContent;button.setAttribute('aria-label',button.textContent);button.setAttribute('aria-pressed',String(active));const stopButton=q('qpPause');stopButton.title=stopButton.textContent;stopButton.setAttribute('aria-label',stopButton.textContent)}
  window.addEventListener('qa:scene-state',e=>{sceneRunning=e.detail===true;syncTransport()});
